@@ -240,23 +240,33 @@ export function ShareRotation() {
       setRecoveredEntries([]);
 
       await loadData();
+    
     } catch (err) {
       const message =
         err instanceof Error
           ? err.message
           : "Share rotation failed.";
 
-      // Capture a submitted transaction hash from the error message.
-      // This allows the owner to reconcile the exact same transaction.
-      const minedHash = message.match(
-        /0x[a-fA-F0-9]{64}/,
-      )?.[0];
+      // A confirmed reverted transaction is safely closed by
+      // the backend, so a new attempt can now be prepared.
+      if (message.includes("safe to prepare a fresh rotation")) {
+        setTransactionHash("");
+        setSuccess(
+          "The previous transaction was confirmed reverted and safely closed. You may now retry the rotation.",
+        );
+        setError("");
+      } else {
+        // Keep the exact hash visible for reconciliation.
+        const minedHash = message.match(
+          /0x[a-fA-F0-9]{64}/,
+        )?.[0];
 
-      if (minedHash) {
-        setTransactionHash(minedHash);
+        if (minedHash) {
+          setTransactionHash(minedHash);
+        }
+
+        setError(message);
       }
-
-      setError(message);
     } finally {
       if (recoveredAssetKeys) {
         for (const key of recoveredAssetKeys.values()) {
@@ -314,15 +324,26 @@ export function ShareRotation() {
       setTransactionHash("");
 
       await loadData();
+    
     } catch (err) {
-      setError(
+      const message =
         err instanceof Error
           ? err.message
-          : "Unable to reconcile this rotation.",
-      );
+          : "Unable to reconcile this rotation.";
+
+      if (message.includes("safe to prepare a fresh rotation")) {
+        setTransactionHash("");
+        setSuccess(
+          "The previous transaction was confirmed reverted and safely closed. You may now retry the rotation.",
+        );
+        setError("");
+      } else {
+        setError(message);
+      }
     } finally {
       setReconciling(false);
     }
+
   }
 
   return (
@@ -501,12 +522,10 @@ export function ShareRotation() {
           </label>
 
           <p className="recovery-note">
-            Use the transaction hash from MetaMask Activity.
-            Do not submit a second rotation while the previous
-            transaction is awaiting reconciliation. If the
-            transaction was rejected or reverted, this action
-            will not mark it as successful.
-          </p>
+  A pending transaction must remain locked. A reverted transaction
+  can be released only after the backend verifies the exact failed
+  call and six block confirmations.
+</p>
 
           <div style={{ marginTop: 18 }}>
             <button

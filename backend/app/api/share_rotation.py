@@ -120,14 +120,92 @@ def _finalize_saved_rotation(
         .with_for_update()
     )
 
-    if attempt is None:
-        raise HTTPException(
-            status_code=404,
-            detail=(
-                "No saved rotation attempt exists for this policy. "
-                "Prepare the rotation before reconciling it."
+    
+    # Prefer an exact transaction-hash match. Never select the newest
+    # attempt merely because it belongs to the same policy.
+    attempt = db.scalar(
+        select(ShareRotationAttempt)
+        .where(
+            ShareRotationAttempt.policy_id == policy_id,
+            ShareRotationAttempt.transaction_hash == normalized_hash,
+            ShareRotationAttempt.status.in_(
+                ["SUBMITTED", "FINALIZED"]
             ),
         )
+        .with_for_update()
+    )
+
+    if attempt is None:
+        reverted_attempt = db.scalar(
+            select(ShareRotationAttempt.id)
+            .where(
+                ShareRotationAttempt.policy_id == policy_id,
+                ShareRotationAttempt.transaction_hash == normalized_hash,
+                ShareRotationAttempt.status == "REVERTED",
+            )
+            .limit(1)
+        )
+
+        if reverted_attempt is not None:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "This transaction was already confirmed reverted. "
+                    "Prepare a new rotation instead of reconciling it."
+                ),
+            )
+
+        # Backwards compatibility for attempts created before the
+        # submission-recording endpoint existed.
+        submitted_attempt = db.scalar(
+            select(ShareRotationAttempt.id)
+            .where(
+                ShareRotationAttempt.policy_id == policy_id,
+                ShareRotationAttempt.status == "SUBMITTED",
+            )
+            .limit(1)
+        )
+
+        legacy_prepared = db.scalars(
+            select(ShareRotationAttempt)
+            .where(
+                ShareRotationAttempt.policy_id == policy_id,
+                ShareRotationAttempt.status == "PREPARED",
+                ShareRotationAttempt.transaction_hash.is_(None),
+            )
+            .order_by(ShareRotationAttempt.created_at.asc())
+            .with_for_update()
+        ).all()
+
+        if submitted_attempt is not None or len(legacy_prepared) != 1:
+            raise HTTPException(
+                status_code=(
+                    409
+                    if submitted_attempt is not None or legacy_prepared
+                    else 404
+                ),
+                detail=(
+                    "The transaction hash is not associated with one "
+                    "unambiguous saved rotation attempt. Do not submit "
+                    "another rotation; contact an administrator if this "
+                    "attempt predates transaction submission tracking."
+                ),
+            )
+
+        attempt = legacy_prepared[0]
+
+    if (
+        attempt.transaction_hash is not None
+        and attempt.transaction_hash != normalized_hash
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "This attempt is already associated with "
+                "a different transaction hash."
+            ),
+        )
+
 
     # Idempotent retry: the exact transaction was already finalized.
     if attempt.status == "FINALIZED":
@@ -145,6 +223,7 @@ def _finalize_saved_rotation(
             "verified": True,
             "idempotent": True,
             "transaction_hash": normalized_hash,
+            "attempt_id": attempt.id,
             "message": (
                 "This rotation was already finalized successfully. "
                 "No additional shares or epochs were changed."
@@ -306,6 +385,7 @@ def _finalize_saved_rotation(
     result["verified"] = True
     result["idempotent"] = False
     result["transaction_hash"] = normalized_hash
+    result["attempt_id"] = attempt.id
 
     return result
 
@@ -416,7 +496,7 @@ def prepare_onchain_policy_rotation(
             select(ShareRotationAttempt)
             .where(
                 ShareRotationAttempt.policy_id == policy_id,
-                ShareRotationAttempt.status == "PREPARED",
+                ShareRotationAttempt.status.in_(["PREPARED", "SUBMITTED"]),
             )
             .order_by(
                 ShareRotationAttempt.created_at.desc()

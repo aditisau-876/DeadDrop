@@ -1,3 +1,4 @@
+
 import { BrowserProvider, Contract } from "ethers";
 import { authApiRequest } from "../authApi";
 
@@ -40,6 +41,9 @@ interface PreparedOnchainRotation {
   new_commitments: string[][];
   function_signature: string;
   message: string;
+  attempt_id: string;
+  attempt_status: "PREPARED" | "SUBMITTED" | "FINALIZED";
+  transaction_hash?: string | null;
 }
 
 export interface PolicyRotationResult {
@@ -52,6 +56,8 @@ export interface PolicyRotationResult {
   message: string;
   verified: boolean;
   idempotent?: boolean;
+  attempt_id?: string;
+  transaction_hash?: string;
   transaction?: {
     hash?: string;
     [key: string]: unknown;
@@ -59,11 +65,6 @@ export interface PolicyRotationResult {
 }
 
 export interface RotatePolicyInput {
-  /**
-   * Original AES-256 keys reconstructed and authenticated in this tab.
-   * These keys are used locally to create new Shamir shares and are
-   * never included in an API request.
-   */
   recoveredAssetKeys: Map<string, Uint8Array>;
   policyId: string;
 }
@@ -72,15 +73,21 @@ const rotationContractAbi = [
   "function rotatePolicyAssetCommitments(string policyId,uint64 expectedEpoch,uint64 newEpoch,string[] assetIds,address[] trusteeWallets,bytes32[][] newCommitments)",
 ];
 
-/**
- * Complete on-chain share rotation:
- * 1. Generate new Shamir shares and encrypted envelopes locally.
- * 2. Ask the backend to validate the complete rotation and prepare calldata.
- * 3. Have the configured contract-owner wallet submit the Solidity call.
- * 4. Wait for mining.
- * 5. Ask the backend to verify the exact transaction and chain state.
- * 6. The backend persists the database projection only after verification.
- */
+// Reuse the same encrypted envelopes if MetaMask rejects a request and
+// the owner retries without reloading the page.
+//
+// This map contains encrypted share envelopes and commitments only.
+// It never contains AES keys or plaintext Shamir shares.
+const pendingRotationRequests = new Map<
+  string,
+  {
+    expectedEpoch: number;
+    request: Awaited<
+      ReturnType<typeof createPolicyRotationRequest>
+    >;
+  }
+>();
+
 export async function rotatePolicyShares(
   input: RotatePolicyInput,
 ): Promise<PolicyRotationResult> {
@@ -208,20 +215,39 @@ export async function rotatePolicyShares(
     },
   ) satisfies RotationTrustee[];
 
-  // AES keys remain in browser memory.
-  // Only encrypted envelopes and commitments are sent.
-  const rotationRequest = await createPolicyRotationRequest({
-    expectedEpoch: policy.epoch,
-    policyId: policy.id,
-    trustees: trusteeRecords,
-    assets: assets.map((asset) => ({
-      assetId: asset.id,
-      aesKeyBytes: input.recoveredAssetKeys.get(asset.id)!,
-      threshold: asset.threshold,
-    })),
-  });
+  // Reuse the same generated encrypted payload if the owner retries
+  // after rejecting the MetaMask confirmation.
+  let pendingRequest = pendingRotationRequests.get(policy.id);
 
-  // Phase 1: prepare and validate with the backend.
+  if (
+    !pendingRequest ||
+    pendingRequest.expectedEpoch !== policy.epoch
+  ) {
+    const generatedRequest = await createPolicyRotationRequest({
+      expectedEpoch: policy.epoch,
+      policyId: policy.id,
+      trustees: trusteeRecords,
+      assets: assets.map((asset) => ({
+        assetId: asset.id,
+        aesKeyBytes: input.recoveredAssetKeys.get(asset.id)!,
+        threshold: asset.threshold,
+      })),
+    });
+
+    pendingRequest = {
+      expectedEpoch: policy.epoch,
+      request: generatedRequest,
+    };
+
+    pendingRotationRequests.set(
+      policy.id,
+      pendingRequest,
+    );
+  }
+
+  const rotationRequest = pendingRequest.request;
+
+  // Phase 1: backend validation and durable preparation.
   const prepared = await authApiRequest<PreparedOnchainRotation>(
     `/api/policies/${encodeURIComponent(policy.id)}/rotate-shares/onchain/prepare`,
     {
@@ -232,6 +258,7 @@ export async function rotatePolicyShares(
 
   if (
     prepared.policy_id !== policy.id ||
+    !prepared.attempt_id ||
     prepared.previous_epoch !== policy.epoch ||
     prepared.new_epoch !== policy.epoch + 1 ||
     prepared.function_signature !==
@@ -252,6 +279,24 @@ export async function rotatePolicyShares(
   ) {
     throw new Error(
       "The prepared on-chain commitment matrix is incomplete.",
+    );
+  }
+
+  // Never submit a second transaction for an already submitted attempt.
+  if (prepared.attempt_status === "SUBMITTED") {
+    const knownHash = prepared.transaction_hash;
+
+    if (
+      knownHash &&
+      /^0x[a-fA-F0-9]{64}$/.test(knownHash)
+    ) {
+      throw new Error(
+        `This rotation was already submitted as ${knownHash}. Reconcile this exact transaction before doing anything else.`,
+      );
+    }
+
+    throw new Error(
+      "A rotation transaction is already marked as submitted. Check MetaMask Activity and reconcile its transaction hash before retrying.",
     );
   }
 
@@ -282,7 +327,7 @@ export async function rotatePolicyShares(
     signer,
   );
 
-  // Phase 2: submit one atomic blockchain transaction.
+  // Phase 2: submit the exact prepared contract call.
   const transaction = await contract.rotatePolicyAssetCommitments(
     policy.id,
     prepared.previous_epoch,
@@ -292,28 +337,135 @@ export async function rotatePolicyShares(
     prepared.new_commitments,
   );
 
-  let receipt;
+  // Record the hash immediately after MetaMask broadcasts the transaction.
+  // If this API call fails, the unique PREPARED attempt remains available
+  // as a safe fallback for exact calldata verification.
+  let submissionRegistrationWarning = "";
+
+  try {
+    await authApiRequest(
+      `/api/policies/${encodeURIComponent(policy.id)}/rotate-shares/onchain/submit`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          attempt_id: prepared.attempt_id,
+          transaction_hash: transaction.hash,
+        }),
+      },
+    );
+  } catch (error) {
+    submissionRegistrationWarning =
+      error instanceof Error
+        ? error.message
+        : "Submission tracking failed.";
+  }
+
+  let receipt: Awaited<
+    ReturnType<typeof transaction.wait>
+  >;
 
   try {
     receipt = await transaction.wait();
   } catch (error) {
+    const maybeReceipt = (
+      error as { receipt?: { status?: number } } | null
+    )?.receipt;
+
+    if (
+      maybeReceipt &&
+      Number(maybeReceipt.status) === 0
+    ) {
+      let closeErrorMessage = "";
+
+      try {
+        await authApiRequest(
+          `/api/policies/${encodeURIComponent(policy.id)}/rotate-shares/onchain/reverted`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              attempt_id: prepared.attempt_id,
+              transaction_hash: transaction.hash,
+            }),
+          },
+        );
+      } catch (closeError) {
+        closeErrorMessage =
+          closeError instanceof Error
+            ? closeError.message
+            : "Unable to safely close the reverted attempt.";
+      }
+
+      if (!closeErrorMessage) {
+        pendingRotationRequests.delete(policy.id);
+
+        throw new Error(
+          `The transaction ${transaction.hash} was confirmed reverted. The backend safely closed this attempt; you can prepare a fresh rotation.`,
+        );
+      }
+
+      throw new Error(
+        `The transaction ${transaction.hash} reverted, but the backend has not safely released the attempt: ${closeErrorMessage}. Do not prepare another rotation yet.`,
+      );
+    }
+
     const detail =
       error instanceof Error
         ? error.message
         : "Unknown receipt-wait error";
 
     throw new Error(
-      `The rotation transaction was submitted as ${transaction.hash}, but its receipt could not be confirmed: ${detail}. Reconcile this exact transaction before attempting another rotation.`,
+      `The rotation transaction was submitted as ${transaction.hash}, but its receipt could not be confirmed: ${detail}. Reconcile this exact transaction before attempting another rotation.${
+        submissionRegistrationWarning
+          ? ` Submission tracking warning: ${submissionRegistrationWarning}`
+          : ""
+      }`,
     );
   }
 
-  if (!receipt || receipt.status !== 1) {
+  if (!receipt || Number(receipt.status) !== 1) {
+    if (
+      receipt &&
+      Number(receipt.status) === 0
+    ) {
+      let closeErrorMessage = "";
+
+      try {
+        await authApiRequest(
+          `/api/policies/${encodeURIComponent(policy.id)}/rotate-shares/onchain/reverted`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              attempt_id: prepared.attempt_id,
+              transaction_hash: transaction.hash,
+            }),
+          },
+        );
+      } catch (closeError) {
+        closeErrorMessage =
+          closeError instanceof Error
+            ? closeError.message
+            : "Unable to safely close the reverted attempt.";
+      }
+
+      if (!closeErrorMessage) {
+        pendingRotationRequests.delete(policy.id);
+
+        throw new Error(
+          `The transaction ${transaction.hash} was confirmed reverted. The backend safely closed this attempt; you can prepare a fresh rotation.`,
+        );
+      }
+
+      throw new Error(
+        `The transaction ${transaction.hash} reverted, but the backend has not safely released the attempt: ${closeErrorMessage}. Do not prepare another rotation yet.`,
+      );
+    }
+
     throw new Error(
-      `The on-chain rotation transaction failed. Transaction hash: ${transaction.hash}`,
+      `The on-chain rotation receipt could not be confirmed. Transaction hash: ${transaction.hash}`,
     );
   }
 
-  // Phase 3: backend verifies the exact mined transaction.
+  // Phase 3: backend independently verifies the exact mined transaction.
   let result: PolicyRotationResult;
 
   try {
@@ -352,6 +504,8 @@ export async function rotatePolicyShares(
     );
   }
 
+  pendingRotationRequests.delete(policy.id);
+
   return {
     ...result,
     transaction: {
@@ -361,13 +515,7 @@ export async function rotatePolicyShares(
   };
 }
 
-/**
- * Recover a prepared rotation after the wallet transaction was mined
- * but the browser could not complete backend finalization.
- *
- * The backend loads the encrypted payload from its durable
- * ShareRotationAttempt record. Only the transaction hash is sent.
- */
+
 export async function reconcilePolicyShares(
   policyId: string,
   transactionHash: string,
@@ -386,20 +534,79 @@ export async function reconcilePolicyShares(
     );
   }
 
-  const result = await authApiRequest<
-    PolicyRotationResult & {
-      idempotent?: boolean;
-      transaction_hash?: string;
+  let result: PolicyRotationResult & {
+    idempotent?: boolean;
+    transaction_hash?: string;
+  };
+
+  try {
+    result = await authApiRequest<
+      PolicyRotationResult & {
+        idempotent?: boolean;
+        transaction_hash?: string;
+      }
+    >(
+      `/api/policies/${encodeURIComponent(policyId)}/rotate-shares/onchain/reconcile`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          transaction_hash: normalizedHash,
+        }),
+      },
+    );
+  } catch (reconcileError) {
+    const originalMessage =
+      reconcileError instanceof Error
+        ? reconcileError.message
+        : "The rotation transaction could not be reconciled.";
+
+    // If normal reconciliation failed because the transaction reverted,
+    // ask the backend whether it can safely close that exact attempt.
+    try {
+      const reverted = await authApiRequest<{
+        status: string;
+        safe_to_retry: boolean;
+      }>(
+        `/api/policies/${encodeURIComponent(policyId)}/rotate-shares/onchain/reverted`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            transaction_hash: normalizedHash,
+          }),
+        },
+      );
+
+      if (
+        reverted.status === "REVERTED" &&
+        reverted.safe_to_retry
+      ) {
+        pendingRotationRequests.delete(policyId);
+
+        throw new Error(
+          `Transaction ${normalizedHash} is confirmed reverted and the backend safely closed its attempt. It is now safe to prepare a fresh rotation.`,
+        );
+      }
+    } catch (revertedError) {
+      const revertedMessage =
+        revertedError instanceof Error
+          ? revertedError.message
+          : "The transaction was not confirmed as safely reverted.";
+
+      if (
+        revertedMessage.includes(
+          "safe to prepare a fresh rotation",
+        )
+      ) {
+        throw revertedError;
+      }
+
+      throw new Error(
+        `${originalMessage} Reverted-transaction check: ${revertedMessage}`,
+      );
     }
-  >(
-    `/api/policies/${encodeURIComponent(policyId)}/rotate-shares/onchain/reconcile`,
-    {
-      method: "POST",
-      body: JSON.stringify({
-        transaction_hash: normalizedHash,
-      }),
-    },
-  );
+
+    throw reconcileError;
+  }
 
   if (
     result.policy_id !== policyId ||
