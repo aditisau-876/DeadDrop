@@ -127,6 +127,40 @@ DEADDROP_ABI = [
     },
     {
         "type": "function",
+        "name": "registerPolicyWithProgram",
+        "stateMutability": "nonpayable",
+        "inputs": [
+            {"name": "policyId", "type": "string"},
+            {"name": "policyHash", "type": "bytes32"},
+            {"name": "trusteeWallets", "type": "address[]"},
+            {"name": "policyProgram", "type": "bytes"},
+            {"name": "timelockDuration", "type": "uint64"},
+        ],
+        "outputs": [],
+    },
+    {
+        "type": "function",
+        "name": "hasPolicyProgram",
+        "stateMutability": "view",
+        "inputs": [{"name": "policyId", "type": "string"}],
+        "outputs": [{"name": "", "type": "bool"}],
+    },
+    {
+        "type": "function",
+        "name": "getPolicyProgram",
+        "stateMutability": "view",
+        "inputs": [{"name": "policyId", "type": "string"}],
+        "outputs": [{"name": "", "type": "bytes"}],
+    },
+    {
+        "type": "function",
+        "name": "policyProgramHash",
+        "stateMutability": "view",
+        "inputs": [{"name": "", "type": "bytes32"}],
+        "outputs": [{"name": "", "type": "bytes32"}],
+    },
+    {
+        "type": "function",
         "name": "getCommitments",
         "stateMutability": "view",
         "inputs": [{"name": "policyId", "type": "string"}],
@@ -333,6 +367,10 @@ class BlockchainClient:
             policy_id
         ).call()
 
+        has_program = bool(contract.functions.hasPolicyProgram(policy_id).call())
+        program_hash = contract.functions.policyProgramHash(key).call() if has_program else bytes(32)
+        program = contract.functions.getPolicyProgram(policy_id).call() if has_program else b""
+
         return {
             "exists": True,
             "policy_id": policy_id,
@@ -344,6 +382,9 @@ class BlockchainClient:
             "quorum": quorum,
             "active": active,
             "trustee_count": trustee_count,
+            "has_policy_program": has_program,
+            "policy_program_hash": Web3.to_hex(program_hash),
+            "policy_program": Web3.to_hex(program) if has_program else "0x",
             "commitments": [
                 Web3.to_hex(item)
                 for item in commitments

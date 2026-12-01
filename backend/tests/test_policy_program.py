@@ -47,7 +47,34 @@ def test_compiler_is_deterministic():
     second = compile_policy_program(TREE, TRUSTEES)
 
     assert first == second
-    assert first.hex().startswith("00000001")
+    # LEAF 0, LEAF 1, AND 2, LEAF 2, LEAF 3,
+    # THRESHOLD 2 OF 2, OR 2.
+    assert first.hex() == "000000010102000200030302020202"
+
+
+def test_nested_and_or_compiles_to_contract_bytecode():
+    tree = {
+        "type": "OR",
+        "children": [
+            {
+                "type": "AND",
+                "children": [
+                    {"type": "LEAF", "trustee_id": "alice"},
+                    {"type": "LEAF", "trustee_id": "bob"},
+                ],
+            },
+            {
+                "type": "AND",
+                "children": [
+                    {"type": "LEAF", "trustee_id": "carol"},
+                    {"type": "LEAF", "trustee_id": "dave"},
+                ],
+            },
+        ],
+    }
+
+    compiled = compile_policy_program(tree, TRUSTEES)
+    assert compiled.hex() == "0000000101020002000301020202"
 
 
 def test_and_branch_satisfies_policy(program):
