@@ -51,6 +51,7 @@ export interface PolicyRotationResult {
   inserted_share_count: number;
   message: string;
   verified: boolean;
+  idempotent?: boolean;
   transaction?: {
     hash?: string;
     [key: string]: unknown;
@@ -58,13 +59,13 @@ export interface PolicyRotationResult {
 }
 
 export interface RotatePolicyInput {
-  policyId: string;
   /**
    * Original AES-256 keys reconstructed and authenticated in this tab.
    * These keys are used locally to create new Shamir shares and are
    * never included in an API request.
    */
   recoveredAssetKeys: Map<string, Uint8Array>;
+  policyId: string;
 }
 
 const rotationContractAbi = [
@@ -94,7 +95,9 @@ export async function rotatePolicyShares(
   }
 
   if (!window.ethereum) {
-    throw new Error("MetaMask was not detected. Connect the contract-owner wallet.");
+    throw new Error(
+      "MetaMask was not detected. Connect the contract-owner wallet.",
+    );
   }
 
   const policy = await authApiRequest<PolicyRotationDetails>(
@@ -114,7 +117,9 @@ export async function rotatePolicyShares(
     policy.trustee_ids.length < 2 ||
     new Set(policy.trustee_ids).size !== policy.trustee_ids.length
   ) {
-    throw new Error("The policy must have at least two unique assigned trustees.");
+    throw new Error(
+      "The policy must have at least two unique assigned trustees.",
+    );
   }
 
   const [allAssets, allTrustees] = await Promise.all([
@@ -127,7 +132,9 @@ export async function rotatePolicyShares(
     .sort((a, b) => a.id.localeCompare(b.id));
 
   if (assets.length === 0) {
-    throw new Error("This policy has no protected assets to rotate.");
+    throw new Error(
+      "This policy has no protected assets to rotate.",
+    );
   }
 
   for (const asset of assets) {
@@ -142,14 +149,19 @@ export async function rotatePolicyShares(
       asset.threshold < 2 ||
       asset.threshold > policy.trustee_ids.length
     ) {
-      throw new Error(`Asset ${asset.id} has an invalid recovery threshold.`);
+      throw new Error(
+        `Asset ${asset.id} has an invalid recovery threshold.`,
+      );
     }
   }
 
-  const assetIds = new Set(assets.map((asset) => asset.id));
+  const assetIds = new Set(
+    assets.map((asset) => asset.id),
+  );
 
   for (const assetId of assetIds) {
     const key = input.recoveredAssetKeys.get(assetId);
+
     if (!(key instanceof Uint8Array) || key.length !== 32) {
       throw new Error(
         `A recovered 32-byte AES key is missing for asset ${assetId}. Recover every protected asset under this policy before rotating.`,
@@ -159,31 +171,45 @@ export async function rotatePolicyShares(
 
   for (const suppliedId of input.recoveredAssetKeys.keys()) {
     if (!assetIds.has(suppliedId)) {
-      throw new Error(`Unexpected recovered asset key supplied: ${suppliedId}.`);
+      throw new Error(
+        `Unexpected recovered asset key supplied: ${suppliedId}.`,
+      );
     }
   }
 
-  const trusteeRecords = policy.trustee_ids.map((trusteeId) => {
-    const trustee = allTrustees.find((item) => item.id === trusteeId);
+  const trusteeRecords = policy.trustee_ids.map(
+    (trusteeId) => {
+      const trustee = allTrustees.find(
+        (item) => item.id === trusteeId,
+      );
 
-    if (!trustee) {
-      throw new Error(`Assigned trustee ${trusteeId} could not be found.`);
-    }
-    if (!trustee.active) {
-      throw new Error(`Trustee ${trusteeId} is inactive.`);
-    }
-    if (!trustee.public_key) {
-      throw new Error(`Trustee ${trusteeId} has no registered X25519 public key.`);
-    }
+      if (!trustee) {
+        throw new Error(
+          `Assigned trustee ${trusteeId} could not be found.`,
+        );
+      }
 
-    return {
-      id: trustee.id,
-      public_key: trustee.public_key,
-    };
-  }) satisfies RotationTrustee[];
+      if (!trustee.active) {
+        throw new Error(
+          `Trustee ${trusteeId} is inactive.`,
+        );
+      }
 
-  // The original AES keys stay in browser memory. Only encrypted
-  // envelopes and SHA-256 commitments are placed in this request.
+      if (!trustee.public_key) {
+        throw new Error(
+          `Trustee ${trusteeId} has no registered X25519 public key.`,
+        );
+      }
+
+      return {
+        id: trustee.id,
+        public_key: trustee.public_key,
+      };
+    },
+  ) satisfies RotationTrustee[];
+
+  // AES keys remain in browser memory.
+  // Only encrypted envelopes and commitments are sent.
   const rotationRequest = await createPolicyRotationRequest({
     expectedEpoch: policy.epoch,
     policyId: policy.id,
@@ -195,7 +221,7 @@ export async function rotatePolicyShares(
     })),
   });
 
-  // Phase 1: backend validates DB state and current on-chain state.
+  // Phase 1: prepare and validate with the backend.
   const prepared = await authApiRequest<PreparedOnchainRotation>(
     `/api/policies/${encodeURIComponent(policy.id)}/rotate-shares/onchain/prepare`,
     {
@@ -211,7 +237,9 @@ export async function rotatePolicyShares(
     prepared.function_signature !==
       "rotatePolicyAssetCommitments(string,uint64,uint64,string[],address[],bytes32[][])"
   ) {
-    throw new Error("The backend returned an invalid on-chain rotation payload.");
+    throw new Error(
+      "The backend returned an invalid on-chain rotation payload.",
+    );
   }
 
   if (
@@ -222,7 +250,9 @@ export async function rotatePolicyShares(
       (row) => row.length !== trusteeRecords.length,
     )
   ) {
-    throw new Error("The prepared on-chain commitment matrix is incomplete.");
+    throw new Error(
+      "The prepared on-chain commitment matrix is incomplete.",
+    );
   }
 
   const provider = new BrowserProvider(window.ethereum);
@@ -238,7 +268,8 @@ export async function rotatePolicyShares(
   const signerAddress = await signer.getAddress();
 
   if (
-    signerAddress.toLowerCase() !== prepared.contract_owner.toLowerCase()
+    signerAddress.toLowerCase() !==
+    prepared.contract_owner.toLowerCase()
   ) {
     throw new Error(
       `The connected wallet is not the DeadDrop contract owner. Connect ${prepared.contract_owner} in MetaMask.`,
@@ -251,7 +282,7 @@ export async function rotatePolicyShares(
     signer,
   );
 
-  // Phase 2: one atomic transaction updates the policy and all assets.
+  // Phase 2: submit one atomic blockchain transaction.
   const transaction = await contract.rotatePolicyAssetCommitments(
     policy.id,
     prepared.previous_epoch,
@@ -261,7 +292,20 @@ export async function rotatePolicyShares(
     prepared.new_commitments,
   );
 
-  const receipt = await transaction.wait();
+  let receipt;
+
+  try {
+    receipt = await transaction.wait();
+  } catch (error) {
+    const detail =
+      error instanceof Error
+        ? error.message
+        : "Unknown receipt-wait error";
+
+    throw new Error(
+      `The rotation transaction was submitted as ${transaction.hash}, but its receipt could not be confirmed: ${detail}. Reconcile this exact transaction before attempting another rotation.`,
+    );
+  }
 
   if (!receipt || receipt.status !== 1) {
     throw new Error(
@@ -269,8 +313,7 @@ export async function rotatePolicyShares(
     );
   }
 
-  // Phase 3: backend verifies the exact mined call and every on-chain
-  // asset epoch/commitment before committing the database projection.
+  // Phase 3: backend verifies the exact mined transaction.
   let result: PolicyRotationResult;
 
   try {
@@ -286,7 +329,9 @@ export async function rotatePolicyShares(
     );
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "Unknown backend error";
+      error instanceof Error
+        ? error.message
+        : "Unknown backend error";
 
     throw new Error(
       `The blockchain transaction succeeded (${transaction.hash}), but backend finalization failed: ${message}. Do not submit another rotation. Reconcile the database with the mined transaction first.`,
@@ -298,7 +343,8 @@ export async function rotatePolicyShares(
     result.previous_epoch !== policy.epoch ||
     result.new_epoch !== policy.epoch + 1 ||
     result.updated_asset_count !== assets.length ||
-    result.inserted_share_count !== assets.length * trusteeRecords.length ||
+    result.inserted_share_count !==
+      assets.length * trusteeRecords.length ||
     result.verified !== true
   ) {
     throw new Error(
@@ -311,6 +357,67 @@ export async function rotatePolicyShares(
     transaction: {
       ...(result.transaction ?? {}),
       hash: transaction.hash,
+    },
+  };
+}
+
+/**
+ * Recover a prepared rotation after the wallet transaction was mined
+ * but the browser could not complete backend finalization.
+ *
+ * The backend loads the encrypted payload from its durable
+ * ShareRotationAttempt record. Only the transaction hash is sent.
+ */
+export async function reconcilePolicyShares(
+  policyId: string,
+  transactionHash: string,
+): Promise<PolicyRotationResult> {
+  if (!policyId.trim()) {
+    throw new Error(
+      "Policy ID is required for reconciliation.",
+    );
+  }
+
+  const normalizedHash = transactionHash.trim();
+
+  if (!/^0x[a-fA-F0-9]{64}$/.test(normalizedHash)) {
+    throw new Error(
+      "Enter the complete 0x-prefixed 32-byte transaction hash from MetaMask.",
+    );
+  }
+
+  const result = await authApiRequest<
+    PolicyRotationResult & {
+      idempotent?: boolean;
+      transaction_hash?: string;
+    }
+  >(
+    `/api/policies/${encodeURIComponent(policyId)}/rotate-shares/onchain/reconcile`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        transaction_hash: normalizedHash,
+      }),
+    },
+  );
+
+  if (
+    result.policy_id !== policyId ||
+    result.verified !== true ||
+    !Number.isInteger(result.previous_epoch) ||
+    !Number.isInteger(result.new_epoch) ||
+    result.new_epoch !== result.previous_epoch + 1
+  ) {
+    throw new Error(
+      "The backend did not confirm a valid finalized rotation. Do not submit another rotation.",
+    );
+  }
+
+  return {
+    ...result,
+    transaction: {
+      ...(result.transaction ?? {}),
+      hash: result.transaction_hash ?? normalizedHash,
     },
   };
 }
