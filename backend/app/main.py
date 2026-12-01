@@ -13,6 +13,7 @@ from app.api import (
     shares_router,
     trustees_router,
     share_rotation_router,
+    rotation_attempts_router
 )
 from app.core.config import settings
 from app.db.database import SessionLocal

@@ -10,7 +10,7 @@ from app.api.shares import router as shares_router
 from app.api.trustees import router as trustees_router
 from app.api.recovery_packages import router as recovery_packages_router
 from app.api.share_rotation import router as share_rotation_router
-
+from app.api.rotation_attempts import router as rotation_attempts_router
 
 __all__ = [
     "auth_router",
@@ -25,4 +25,5 @@ __all__ = [
     "trustees_router",
     "recovery_packages_router",
     "share_rotation_router",
+    "rotation_attempts_router"
 ]

@@ -21,9 +21,6 @@ class AssetShareRotation(BaseModel):
 
 class ShareRotationRequest(BaseModel):
     expected_epoch: int = Field(ge=1)
-
-    # Every protected asset belonging to the policy must be
-    # included so that the policy and its assets move together.
     assets: list[AssetShareRotation] = Field(min_length=1)
 
 
@@ -38,9 +35,36 @@ class ShareRotationResponse(BaseModel):
 
 
 class OnchainShareRotationFinalizeRequest(ShareRotationRequest):
-    transaction_hash: str = Field(min_length=64, max_length=66, pattern=r"^(0x)?[0-9a-fA-F]{64}$")
+    transaction_hash: str = Field(
+        min_length=64,
+        max_length=66,
+        pattern=r"^(0x)?[0-9a-fA-F]{64}$",
+    )
+
 
 class OnchainShareRotationReconcileRequest(BaseModel):
+    transaction_hash: str = Field(
+        min_length=64,
+        max_length=66,
+        pattern=r"^(0x)?[0-9a-fA-F]{64}$",
+    )
+
+
+class OnchainRotationSubmissionRequest(BaseModel):
+    attempt_id: str = Field(min_length=1, max_length=64)
+    transaction_hash: str = Field(
+        min_length=64,
+        max_length=66,
+        pattern=r"^(0x)?[0-9a-fA-F]{64}$",
+    )
+
+
+class OnchainRotationRevertedRequest(BaseModel):
+    attempt_id: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=64,
+    )
     transaction_hash: str = Field(
         min_length=64,
         max_length=66,
