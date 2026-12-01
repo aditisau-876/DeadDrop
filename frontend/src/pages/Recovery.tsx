@@ -154,14 +154,10 @@ export function Recovery() {
       .then((items) => {
         if (!mounted) return;
 
+        // All validated policy-tree shapes are eligible. The contract evaluates
+        // the registered AND/OR/THRESHOLD program during final execution.
         const activeItems = items.filter(
-          (item) =>
-            item.active &&
-            item.policy_tree?.type === "THRESHOLD" &&
-            Array.isArray(item.policy_tree.children) &&
-            item.policy_tree.children.every(
-              (child) => child.type === "LEAF",
-            ),
+          (item) => item.active && item.policy_tree !== null,
         );
 
         setPolicies(activeItems);

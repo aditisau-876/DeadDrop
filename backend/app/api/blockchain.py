@@ -21,6 +21,7 @@ from app.models.recovery import RecoveryApproval as RecoveryApprovalModel, Recov
 from app.models.trustee import Trustee
 from app.models.asset import ProtectedAsset
 from app.models.share import EncryptedShare
+from app.services.policy_program import compile_policy_program
 
 
 router = APIRouter(
@@ -108,6 +109,19 @@ def get_onchain_policy(
             detail="Unable to read the policy from the blockchain.",
         ) from exc
 
+    expected_program_hash = None
+    if onchain.get("exists"):
+        try:
+            expected_program_hash = _policy_registration_data(db, policy)["policy_program_hash"]
+        except HTTPException:
+            expected_program_hash = None
+
+    program_matches = (
+        expected_program_hash is not None
+        and onchain.get("has_policy_program") is True
+        and onchain.get("policy_program_hash", "").lower() == expected_program_hash.lower()
+    )
+
     return {
         "policy_id": policy_id,
         "database": {
@@ -122,6 +136,7 @@ def get_onchain_policy(
             and onchain["version"] == policy.version
             and onchain["epoch"] == policy.epoch
             and onchain["active"] == policy.active
+            and program_matches
         ),
         "warning": (
             None
@@ -262,48 +277,6 @@ def _canonical_hash(payload: dict[str, Any]) -> str:
     return Web3.to_hex(Web3.keccak(text=encoded))
 
 
-def _flat_threshold(policy: Policy) -> int:
-    """Return the on-chain flat threshold or reject richer policy trees."""
-    tree = policy.policy_tree
-    if not isinstance(tree, dict) or tree.get("type") != "THRESHOLD":
-        raise HTTPException(
-            status_code=422,
-            detail=(
-                "This policy uses a composable AND/OR policy tree. "
-                "The current Solidity recovery contract supports only a "
-                "single flat THRESHOLD node. Simplify the policy to a flat "
-                "threshold before registering it on-chain."
-            ),
-        )
-    children = tree.get("children")
-    threshold = tree.get("threshold")
-    if (
-        not isinstance(children, list)
-        or not children
-        or not isinstance(threshold, int)
-        or isinstance(threshold, bool)
-        or threshold < 1
-        or threshold > len(children)
-        or any(
-            not isinstance(child, dict)
-            or child.get("type") != "LEAF"
-            or not isinstance(child.get("trustee_id"), str)
-            for child in children
-        )
-    ):
-        raise HTTPException(
-            status_code=422,
-            detail="Only a flat THRESHOLD policy with LEAF trustee children can be registered on-chain.",
-        )
-    tree_ids = [child["trustee_id"] for child in children]
-    if len(tree_ids) != len(set(tree_ids)) or set(tree_ids) != set(policy.trustee_ids or []):
-        raise HTTPException(
-            status_code=422,
-            detail="The policy tree must contain every assigned trustee exactly once.",
-        )
-    return threshold
-
-
 def _policy_registration_data(db: Session, policy: Policy) -> dict[str, Any]:
     trustee_ids = list(policy.trustee_ids or [])
     if len(trustee_ids) > 16:
@@ -324,7 +297,15 @@ def _policy_registration_data(db: Session, policy: Policy) -> dict[str, Any]:
         wallets.append(Web3.to_checksum_address(trustee.wallet_address))
     if len(set(wallets)) != len(wallets):
         raise HTTPException(status_code=422, detail="Two or more trustees use the same wallet address.")
-    quorum = _flat_threshold(policy)
+    if not isinstance(policy.policy_tree, dict):
+        raise HTTPException(status_code=422, detail="A validated policy tree is required for on-chain registration.")
+    try:
+        policy_program = compile_policy_program(
+            policy.policy_tree,
+            trustee_ids,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     timelock = int(policy.timelock_seconds or 0)
     if timelock < 0 or timelock >= 2**64:
         raise HTTPException(status_code=422, detail="Policy timelock is outside the supported range.")
@@ -346,11 +327,12 @@ def _policy_registration_data(db: Session, policy: Policy) -> dict[str, Any]:
         "policy_hash": _canonical_hash(policy_document),
         "trustee_wallets": wallets,
         "trustee_ids": trustee_ids,
-        "quorum": quorum,
+        "policy_program": Web3.to_hex(policy_program),
+        "policy_program_hash": Web3.to_hex(Web3.keccak(policy_program)),
         "timelock_seconds": timelock,
         "chain_id": settings.blockchain_chain_id,
         "contract_address": blockchain.contract_address,
-        "function_signature": "registerPolicy(string,bytes32,address[],uint16,uint64)",
+        "function_signature": "registerPolicyWithProgram(string,bytes32,address[],bytes,uint64)",
     }
 
 
@@ -402,14 +384,15 @@ def verify_policy_registration(
             raise HTTPException(status_code=409, detail="The supplied transaction is not a successful mined transaction to the configured DeadDrop contract.")
         transaction = blockchain.web3.eth.get_transaction(data.transaction_hash)
         decoded_function, decoded_args = blockchain.contract.decode_function_input(transaction["input"])
-        if decoded_function.fn_name != "registerPolicy" or len(decoded_args) != 5:
-            raise HTTPException(status_code=409, detail="The supplied transaction did not call the new asset-independent registerPolicy overload.")
+        if decoded_function.fn_name != "registerPolicyWithProgram" or len(decoded_args) != 5:
+            raise HTTPException(status_code=409, detail="The supplied transaction did not call registerPolicyWithProgram.")
         submitted_wallets = [Web3.to_checksum_address(item) for item in decoded_args["trusteeWallets"]]
+        submitted_program = Web3.to_hex(decoded_args["policyProgram"]).lower()
         if (
             decoded_args["policyId"] != policy_id
             or Web3.to_hex(decoded_args["policyHash"]).lower() != expected["policy_hash"].lower()
             or submitted_wallets != expected["trustee_wallets"]
-            or int(decoded_args["quorum"]) != expected["quorum"]
+            or submitted_program != expected["policy_program"].lower()
             or int(decoded_args["timelockDuration"]) != expected["timelock_seconds"]
         ):
             raise HTTPException(status_code=409, detail="The transaction arguments do not match the canonical policy registration payload.")
@@ -418,9 +401,11 @@ def verify_policy_registration(
             raise HTTPException(status_code=409, detail="Policy does not exist on-chain after this transaction.")
         if (
             onchain["policy_hash"].lower() != expected["policy_hash"].lower()
-            or int(onchain["quorum"]) != expected["quorum"]
             or int(onchain["timelock_duration"]) != expected["timelock_seconds"]
             or int(onchain["trustee_count"]) != len(expected["trustee_wallets"])
+            or not onchain.get("has_policy_program")
+            or onchain.get("policy_program_hash", "").lower() != expected["policy_program_hash"].lower()
+            or onchain.get("policy_program", "").lower() != expected["policy_program"].lower()
             or not all(blockchain.is_trustee(policy_id, wallet) for wallet in expected["trustee_wallets"])
         ):
             raise HTTPException(status_code=409, detail="On-chain policy data does not match the current database policy. Do not mark this policy registered.")

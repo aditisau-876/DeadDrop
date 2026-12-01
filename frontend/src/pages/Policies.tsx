@@ -29,7 +29,8 @@ interface PolicyRegistrationPayload {
   policy_id: string;
   policy_hash: string;
   trustee_wallets: string[];
-  quorum: number;
+  policy_program: string;
+  policy_program_hash: string;
   timelock_seconds: number;
   chain_id: number;
   contract_address: string;
@@ -37,7 +38,7 @@ interface PolicyRegistrationPayload {
 }
 
 const registrationAbi = [
-  "function registerPolicy(string policyId, bytes32 policyHash, address[] trusteeWallets, uint16 quorum, uint64 timelockDuration)",
+  "function registerPolicyWithProgram(string policyId, bytes32 policyHash, address[] trusteeWallets, bytes policyProgram, uint64 timelockDuration)",
 ];
 
 export function Policies() {
@@ -51,6 +52,8 @@ export function Policies() {
   const [description, setDescription] = useState("");
   const [selectedTrustees, setSelectedTrustees] = useState<string[]>([]);
   const [threshold, setThreshold] = useState(2);
+  const [useCustomTree, setUseCustomTree] = useState(false);
+  const [customTreeJson, setCustomTreeJson] = useState("");
   const [timelock, setTimelock] = useState(86400);
   const [expiry, setExpiry] = useState(604800);
 
@@ -95,21 +98,40 @@ export function Policies() {
       setError("Select at least two active trustees.");
       return;
     }
-    if (threshold < 2 || threshold > selectedTrustees.length) {
-      setError("The approval threshold must be between 2 and the selected trustee count.");
-      return;
+    let policyTree: Record<string, unknown>;
+    let expression: string;
+
+    if (useCustomTree) {
+      try {
+        const parsed: unknown = JSON.parse(customTreeJson);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          throw new Error("The policy tree must be a JSON object.");
+        }
+        policyTree = parsed as Record<string, unknown>;
+        expression = "Custom composable AND / OR / THRESHOLD policy";
+      } catch (parseError) {
+        setError(parseError instanceof Error ? parseError.message : "Invalid policy tree JSON.");
+        return;
+      }
+    } else {
+      if (threshold < 1 || threshold > selectedTrustees.length) {
+        setError("The approval threshold must be between 1 and the selected trustee count.");
+        return;
+      }
+      const children = selectedTrustees.map((trustee_id) => ({ type: "LEAF", trustee_id }));
+      policyTree = { type: "THRESHOLD", threshold, children };
+      expression = `${threshold}-of-${selectedTrustees.length} trustees`;
     }
+
     setBusy(true);
     try {
-      const children = selectedTrustees.map((trustee_id) => ({ type: "LEAF", trustee_id }));
-      const expression = `${threshold}-of-${selectedTrustees.length} trustees`;
       await authApiRequest<PolicyItem>("/api/policies", {
         method: "POST",
         body: JSON.stringify({
           name: name.trim(),
           description: description.trim() || null,
           policy_expression: expression,
-          policy_tree: { type: "THRESHOLD", threshold, children },
+          policy_tree: policyTree,
           trustee_ids: selectedTrustees,
           timelock_seconds: timelock,
           expiry_seconds: expiry > 0 ? expiry : null,
@@ -119,6 +141,8 @@ export function Policies() {
       setDescription("");
       setSelectedTrustees([]);
       setThreshold(2);
+      setUseCustomTree(false);
+      setCustomTreeJson("");
       setTimelock(86400);
       setExpiry(604800);
       await loadData();
@@ -148,11 +172,11 @@ export function Policies() {
         throw new Error(`Use the contract owner wallet ${payload.contract_owner} to register policies.`);
       }
       const contract = new Contract(payload.contract_address, registrationAbi, signer);
-      const tx = await contract["registerPolicy(string,bytes32,address[],uint16,uint64)"](
+      const tx = await contract.registerPolicyWithProgram(
         payload.policy_id,
         payload.policy_hash,
         payload.trustee_wallets,
-        payload.quorum,
+        payload.policy_program,
         payload.timelock_seconds,
       );
       setSuccess(`Registration transaction submitted: ${tx.hash}. Waiting for confirmation…`);
@@ -181,7 +205,7 @@ export function Policies() {
       <section className="card">
         <small className="eyebrow">POLICY CONFIGURATION</small>
         <h3>Create recovery policy</h3>
-        <p className="muted">Create a flat threshold policy. Rich nested AND/OR policies remain supported by the backend but cannot yet be registered by this Solidity contract.</p>
+        <p className="muted">Create a threshold policy or provide a nested policy tree. The on-chain contract enforces the compiled AND, OR, and threshold structure.</p>
         <form className="admin-form" onSubmit={createPolicy}>
           <label>Policy name<input required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} placeholder="Personal vault recovery" /></label>
           <label>Description<textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
@@ -197,7 +221,21 @@ export function Policies() {
               {activeTrustees.length === 0 && <p className="muted">Create active trustee records in Administration first.</p>}
             </div>
           </div>
-          <label>Required approvals<input type="number" min={2} max={Math.min(16, Math.max(2, selectedTrustees.length))} value={threshold} onChange={(event) => setThreshold(Number(event.target.value))} /></label>
+          <label className="policy-trustee-option">
+            <input type="checkbox" checked={useCustomTree} onChange={(event) => setUseCustomTree(event.target.checked)} />
+            <span><strong>Use a custom nested policy tree</strong><small className="block-muted">Enable this for combinations such as (A AND B) OR (2-of-3 C, D, E).</small></span>
+          </label>
+          {useCustomTree ? (
+            <>
+              <label>Policy tree JSON<textarea rows={9} required value={customTreeJson} onChange={(event) => setCustomTreeJson(event.target.value)} placeholder={'{\n  "type": "OR",\n  "children": [\n    { "type": "AND", "children": [\n      { "type": "LEAF", "trustee_id": "TRUSTEE_ID_1" },\n      { "type": "LEAF", "trustee_id": "TRUSTEE_ID_2" }\n    ] },\n    { "type": "THRESHOLD", "threshold": 2, "children": [\n      { "type": "LEAF", "trustee_id": "TRUSTEE_ID_3" },\n      { "type": "LEAF", "trustee_id": "TRUSTEE_ID_4" },\n      { "type": "LEAF", "trustee_id": "TRUSTEE_ID_5" }\n    ] }\n  ]\n}'} /></label>
+              <div className="muted"><strong>Selected trustee IDs (use these exact values in LEAF nodes):</strong>{selectedTrustees.map((id) => {
+                const trustee = activeTrustees.find((item) => item.id === id);
+                return <div key={id}>{trustee?.name ?? "Trustee"}: <code>{id}</code></div>;
+              })}</div>
+            </>
+          ) : (
+            <label>Required approvals<input type="number" min={1} max={Math.max(1, selectedTrustees.length)} value={threshold} onChange={(event) => setThreshold(Number(event.target.value))} /></label>
+          )}
           <label>Recovery timelock (seconds)<input type="number" min={0} value={timelock} onChange={(event) => setTimelock(Number(event.target.value))} /></label>
           <label>Recovery expiry (seconds; 0 = no expiry)<input type="number" min={0} value={expiry} onChange={(event) => setExpiry(Number(event.target.value))} /></label>
           <button type="submit" disabled={busy || activeTrustees.length < 2}>{busy ? "PLEASE WAIT…" : "CREATE POLICY"}</button>

@@ -45,7 +45,7 @@ contract DeadDropPolicyProgramTest {
     // OR 2
     //
     // Meaning: (Alice AND Bob) OR (Carol AND Dave)
-    bytes private constant PROGRAM = hex"00000001020002010202";
+    bytes private constant PROGRAM = hex"0000000101020002000301020202";
 
     function setUp() public {
         deadDrop = new DeadDrop();
@@ -222,7 +222,7 @@ contract DeadDropPolicyProgramTest {
         wallets[1] = bob;
 
         // Two leaves followed by THRESHOLD 3 OF 2.
-        bytes memory invalidProgram = hex"00000001030202";
+        bytes memory invalidProgram = hex"00000001030302";
 
         (bool success,) = address(deadDrop)
             .call(
@@ -239,6 +239,75 @@ contract DeadDropPolicyProgramTest {
             );
 
         require(!success, "INVALID_THRESHOLD_ACCEPTED");
+    }
+
+    function testThresholdBranchCanExecuteRecovery() public {
+        string memory thresholdPolicyId = "threshold-policy";
+        string memory thresholdRecoveryId = "threshold-recovery";
+        string memory thresholdIncident = "threshold-incident";
+
+        uint256 eveKey = 0xE7E;
+        address eve = vm.addr(eveKey);
+
+        address[] memory wallets = new address[](5);
+        wallets[0] = alice;
+        wallets[1] = bob;
+        wallets[2] = carol;
+        wallets[3] = dave;
+        wallets[4] = eve;
+
+        // (Alice AND Bob) OR (2-of-3 Carol, Dave, Eve)
+        bytes memory thresholdProgram = hex"0000000101020002000300040302030202";
+
+        deadDrop.registerPolicyWithProgram(
+            thresholdPolicyId, keccak256("threshold-policy-hash"), wallets, thresholdProgram, 0
+        );
+
+        deadDrop.requestRecovery(
+            thresholdRecoveryId,
+            thresholdPolicyId,
+            keccak256(bytes(thresholdIncident)),
+            uint64(block.timestamp + 1 days)
+        );
+
+        _approveFor(thresholdRecoveryId, thresholdPolicyId, thresholdIncident, CAROL_KEY, "carol");
+        _approveFor(thresholdRecoveryId, thresholdPolicyId, thresholdIncident, DAVE_KEY, "dave");
+
+        bytes32 artifactHash = keccak256("threshold-recovered-artifact");
+        deadDrop.executeRecovery(thresholdRecoveryId, artifactHash);
+
+        require(
+            deadDrop.recoveryArtifactHashes(keccak256(bytes(thresholdRecoveryId))) == artifactHash,
+            "THRESHOLD_BRANCH_DID_NOT_EXECUTE"
+        );
+    }
+
+    function _approveFor(
+        string memory targetRecoveryId,
+        string memory targetPolicyId,
+        string memory targetIncident,
+        uint256 privateKey,
+        string memory trusteeId
+    ) internal {
+        bytes32 structHash = keccak256(
+            abi.encode(
+                APPROVAL_TYPEHASH,
+                keccak256(bytes(targetRecoveryId)),
+                keccak256(bytes(targetPolicyId)),
+                keccak256(bytes(trusteeId)),
+                keccak256(bytes(targetIncident)),
+                uint256(1),
+                uint256(1)
+            )
+        );
+        bytes32 domainSeparator = keccak256(
+            abi.encode(DOMAIN_TYPEHASH, keccak256("DeadDrop"), keccak256("1"), block.chainid, address(deadDrop))
+        );
+        bytes32 digest = keccak256(abi.encodePacked("\x19\x01", domainSeparator, structHash));
+        (uint8 v, bytes32 r, bytes32 sigS) = vm.sign(privateKey, digest);
+        deadDrop.submitApproval(
+            targetRecoveryId, targetPolicyId, trusteeId, targetIncident, abi.encodePacked(r, sigS, v)
+        );
     }
 
     function testRegistrationRejectsTooManyTrustees() public {

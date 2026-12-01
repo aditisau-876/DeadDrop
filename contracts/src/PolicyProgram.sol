@@ -17,9 +17,9 @@ library PolicyProgram {
         require(trusteeCount > 0 && trusteeCount <= MAX_TRUSTEES, "INVALID_TRUSTEE_COUNT");
         require(program.length > 0 && program.length <= MAX_PROGRAM_BYTES, "INVALID_PROGRAM_SIZE");
 
-        uint256 offset;
-        uint256 depth;
-        uint256 referenced;
+        uint256 offset = 0;
+        uint256 depth = 0;
+        uint256 referenced = 0;
 
         while (offset < program.length) {
             uint8 opcode = uint8(program[offset]);
@@ -81,8 +81,8 @@ library PolicyProgram {
         validate(program, trusteeApprovals.length);
 
         bool[256] memory stack;
-        uint256 depth;
-        uint256 offset;
+        uint256 depth = 0;
+        uint256 offset = 0;
 
         while (offset < program.length) {
             uint8 opcode = uint8(program[offset]);
@@ -112,7 +112,7 @@ library PolicyProgram {
             }
 
             uint256 start = depth - childCount;
-            uint256 satisfied;
+            uint256 satisfied = 0;
 
             for (uint256 i = start; i < depth; i++) {
                 if (stack[i]) {
