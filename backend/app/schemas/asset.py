@@ -24,7 +24,9 @@ class AssetProtectionCreate(BaseModel):
     ciphertext: str = Field(min_length=1)
     nonce: str = Field(min_length=1)
     aad: str | None = None
-    threshold: int = Field(ge=2)
+    # Minimum number of trustees that can satisfy the policy (display value).
+    # Policy-bound assets may legitimately have 1 (e.g. an OR at the root).
+    threshold: int = Field(ge=1)
 
     # One encrypted share for every trustee in the policy.
     shares: list[EncryptedShareInput] = Field(min_length=2)

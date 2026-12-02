@@ -44,7 +44,7 @@ export function Login() {
         <p className="auth-switch">New to DeadDrop? <Link to="/register">Create an owner account</Link></p>
         <div className="auth-footnote">YOUR SESSION IS ENCRYPTED IN TRANSIT · ACCESS IS ROLE-RESTRICTED</div>
       </section>
-      <aside className="auth-aside"><span>01 / TRUST</span><div className="auth-aside-mark">⌘</div><h2>Recovery should never depend on a single point of failure.</h2><p>Distributed trust. Verifiable authorization. Controlled recovery.</p></aside>
+      <aside className="auth-aside"><span>01 / TRUST</span><div className="auth-aside-mark" aria-hidden="true">“</div><h2>Recovery should never depend on a single point of trust.</h2><p>Distributed trust. Verifiable authorization. Controlled recovery.</p></aside>
     </main>
   );
 }

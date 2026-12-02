@@ -214,6 +214,7 @@ export function TrusteeApprovals() {
     <Page
       title="Trustee Approval Inbox"
       sub="REVIEW RECOVERY REQUESTS / VERIFY AND AUTHORIZE"
+      lede="Read each request carefully. Your signature is a binding approval tied to this recovery, this policy version and this chain."
     >
       <section className="card recovery-intro">
         <div className="recovery-heading">

@@ -209,12 +209,14 @@ def get_release_context(
                 ),
             )
 
-        if chain_recovery["state"] != "REQUESTED":
+        # Shares may be released while the recovery is pending (policy satisfied,
+        # waiting for the executor) or after it has been executed on-chain.
+        if chain_recovery["state"] not in ("REQUESTED", "EXECUTED"):
             raise HTTPException(
                 status_code=409,
                 detail=(
-                    "On-chain recovery is not in the "
-                    "requested state."
+                    "On-chain recovery is not active "
+                    "(it was cancelled or never requested)."
                 ),
             )
 
@@ -234,27 +236,16 @@ def get_release_context(
                 ),
             )
 
-        if (
-            int(recovery.required_approvals)
-            != int(chain_policy["quorum"])
-        ):
+        # The contract evaluates the registered policy program. A flat
+        # approvals-count comparison is NOT sufficient for nested policies:
+        # (Alice AND Bob) OR (Carol AND Dave) must not release shares for
+        # Alice + Carol.
+        if not chain_client.is_policy_satisfied(recovery.id):
             raise HTTPException(
                 status_code=409,
                 detail=(
-                    "Database and on-chain recovery quorum "
-                    "values do not match."
-                ),
-            )
-
-        if (
-            int(chain_recovery["approvals"])
-            < int(chain_policy["quorum"])
-        ):
-            raise HTTPException(
-                status_code=409,
-                detail=(
-                    "The on-chain trustee approval quorum "
-                    "has not been reached."
+                    "The on-chain approvals do not satisfy the "
+                    "registered recovery policy."
                 ),
             )
 

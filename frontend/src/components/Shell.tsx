@@ -221,6 +221,10 @@ export function Shell() {
 
   return (
     <div className="console-shell">
+      <div className="console-notice" role="note">
+        <span><b>Development build</b> · research software, not independently audited</span>
+        <span>Chain {DEAD_DROP_CHAIN_NUMBER} · never use real keys or real secrets</span>
+      </div>
       <header className="console-header">
         <NavLink
           className="console-brand"

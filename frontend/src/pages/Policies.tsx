@@ -1,3 +1,5 @@
+import { PolicyBuilder } from "../components/PolicyBuilder";
+import type { PolicyNode } from "../lib/crypto/policySharing";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { BrowserProvider, Contract } from "ethers";
 import { Page } from "../components/Page";
@@ -54,6 +56,7 @@ export function Policies() {
   const [threshold, setThreshold] = useState(2);
   const [useCustomTree, setUseCustomTree] = useState(false);
   const [customTreeJson, setCustomTreeJson] = useState("");
+  const [builderTree, setBuilderTree] = useState<PolicyNode>({ type: "AND", children: [] });
   const [timelock, setTimelock] = useState(86400);
   const [expiry, setExpiry] = useState(604800);
 
@@ -83,6 +86,31 @@ export function Policies() {
       .finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
   }, []);
+
+  // Keep the visual builder in sync with the selected trustees: drop removed
+  // trustees and (re)seed the tree when the selection changes while it is empty.
+  useEffect(() => {
+    if (!useCustomTree) return;
+    setBuilderTree((current) => {
+      const pruneTree = (node: PolicyNode): PolicyNode | null => {
+        if (node.type === "LEAF") return selectedTrustees.includes(node.trustee_id) ? node : null;
+        const children = node.children.map(pruneTree).filter((c): c is PolicyNode => c !== null);
+        if (children.length === 0) return null;
+        return node.type === "THRESHOLD"
+          ? { ...node, children, threshold: Math.min(node.threshold, children.length) }
+          : { ...node, children };
+      };
+      const pruned = pruneTree(current) ?? { type: "AND" as const, children: [] };
+      const present = new Set<string>();
+      const walk = (n: PolicyNode) => (n.type === "LEAF" ? present.add(n.trustee_id) : n.children.forEach(walk));
+      walk(pruned);
+      const missing = selectedTrustees.filter((id) => !present.has(id));
+      const next: PolicyNode =
+        pruned.type === "LEAF" ? pruned : { ...pruned, children: [...pruned.children, ...missing.map((id) => ({ type: "LEAF" as const, trustee_id: id }))] };
+      setCustomTreeJson(JSON.stringify(next));
+      return next;
+    });
+  }, [selectedTrustees, useCustomTree]);
 
   function toggleTrustee(id: string) {
     setSelectedTrustees((current) => current.includes(id)
@@ -198,14 +226,14 @@ export function Policies() {
   const activeTrustees = trustees.filter((item) => item.active);
 
   return (
-    <Page title="Recovery Policies" sub="POLICY GOVERNANCE / ACCESS STRUCTURES">
+    <Page title="Recovery Policies" sub="POLICY GOVERNANCE / ACCESS STRUCTURES" lede="Describe exactly who may authorise recovery. The same rule is enforced by the contract and, through share splitting, by the cryptography.">
       {error && <div className="auth-error" role="alert">{error}</div>}
       {success && <div className="admin-success" role="status">{success}</div>}
 
       <section className="card">
         <small className="eyebrow">POLICY CONFIGURATION</small>
         <h3>Create recovery policy</h3>
-        <p className="muted">Create a threshold policy or provide a nested policy tree. The on-chain contract enforces the compiled AND, OR, and threshold structure.</p>
+        <p className="muted">Create a simple threshold policy, or compose a nested policy visually. The contract enforces the compiled AND / OR / threshold program, and the encryption key is split along the same tree.</p>
         <form className="admin-form" onSubmit={createPolicy}>
           <label>Policy name<input required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} placeholder="Personal vault recovery" /></label>
           <label>Description<textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
@@ -223,15 +251,15 @@ export function Policies() {
           </div>
           <label className="policy-trustee-option">
             <input type="checkbox" checked={useCustomTree} onChange={(event) => setUseCustomTree(event.target.checked)} />
-            <span><strong>Use a custom nested policy tree</strong><small className="block-muted">Enable this for combinations such as (A AND B) OR (2-of-3 C, D, E).</small></span>
+            <span><strong>Build a nested policy visually</strong><small className="block-muted">For combinations such as (A AND B) OR (2-of-3 C, D, E). Each trustee can appear once.</small></span>
           </label>
           {useCustomTree ? (
             <>
-              <label>Policy tree JSON<textarea rows={9} required value={customTreeJson} onChange={(event) => setCustomTreeJson(event.target.value)} placeholder={'{\n  "type": "OR",\n  "children": [\n    { "type": "AND", "children": [\n      { "type": "LEAF", "trustee_id": "TRUSTEE_ID_1" },\n      { "type": "LEAF", "trustee_id": "TRUSTEE_ID_2" }\n    ] },\n    { "type": "THRESHOLD", "threshold": 2, "children": [\n      { "type": "LEAF", "trustee_id": "TRUSTEE_ID_3" },\n      { "type": "LEAF", "trustee_id": "TRUSTEE_ID_4" },\n      { "type": "LEAF", "trustee_id": "TRUSTEE_ID_5" }\n    ] }\n  ]\n}'} /></label>
-              <div className="muted"><strong>Selected trustee IDs (use these exact values in LEAF nodes):</strong>{selectedTrustees.map((id) => {
-                const trustee = activeTrustees.find((item) => item.id === id);
-                return <div key={id}>{trustee?.name ?? "Trustee"}: <code>{id}</code></div>;
-              })}</div>
+              <PolicyBuilder
+                trustees={selectedTrustees.map((id) => ({ id, name: activeTrustees.find((item) => item.id === id)?.name ?? "Trustee" }))}
+                tree={builderTree}
+                onChange={(tree) => { setBuilderTree(tree); setCustomTreeJson(JSON.stringify(tree)); }}
+              />
             </>
           ) : (
             <label>Required approvals<input type="number" min={1} max={Math.max(1, selectedTrustees.length)} value={threshold} onChange={(event) => setThreshold(Number(event.target.value))} /></label>

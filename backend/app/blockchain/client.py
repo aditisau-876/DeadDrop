@@ -161,6 +161,13 @@ DEADDROP_ABI = [
     },
     {
         "type": "function",
+        "name": "isPolicySatisfied",
+        "stateMutability": "view",
+        "inputs": [{"name": "recoveryId", "type": "string"}],
+        "outputs": [{"name": "", "type": "bool"}],
+    },
+    {
+        "type": "function",
         "name": "getCommitments",
         "stateMutability": "view",
         "inputs": [{"name": "policyId", "type": "string"}],
@@ -453,6 +460,16 @@ class BlockchainClient:
                 wallet,
             ).call()
         )
+
+    def is_policy_satisfied(self, recovery_id: str) -> bool:
+        """Ask the contract whether the recorded approvals satisfy the policy.
+
+        This evaluates the registered policy program (AND/OR/THRESHOLD) on-chain.
+        A flat approval count must never be used to authorise share release for
+        composable policies.
+        """
+        contract = self._require_contract()
+        return bool(contract.functions.isPolicySatisfied(recovery_id).call())
 
     def get_recovery(self, recovery_id: str) -> dict:
         contract = self._require_contract()

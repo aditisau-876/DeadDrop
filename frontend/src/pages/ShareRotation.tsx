@@ -350,6 +350,7 @@ export function ShareRotation() {
     <Page
       title="Share Rotation"
       sub="KEY EPOCH MANAGEMENT / ON-CHAIN COMMITMENT UPDATE"
+      lede="Issue a fresh set of shares for every protected asset in one atomic on-chain step. Old shares stop matching the committed epoch; the encrypted asset itself is unchanged."
     >
       {error && (
         <div className="auth-error" role="alert">

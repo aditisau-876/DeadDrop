@@ -48,7 +48,7 @@ export function Register() {
         <p className="auth-switch">Already registered? <Link to="/login">Sign in</Link></p>
         <div className="auth-footnote">PUBLIC SIGN-UP CREATES OWNER ACCOUNTS ONLY · TRUSTEE / ADMIN ACCOUNTS ARE PROVISIONED BY AN ADMIN</div>
       </section>
-      <aside className="auth-aside"><span>02 / CONTROL</span><div className="auth-aside-mark">◇</div><h2>Access is granted by identity, bounded by role.</h2><p>Every protected action is checked by the backend before it is allowed.</p></aside>
+      <aside className="auth-aside"><span>02 / CONTROL</span><div className="auth-aside-mark" aria-hidden="true">“</div><h2>Access is granted by identity, bounded by role.</h2><p>Every protected action is checked by the backend before it is allowed.</p></aside>
     </main>
   );
 }

@@ -1,4 +1,11 @@
 
+import {
+  minimumApprovals,
+  splitSecretByPolicy,
+  validateTree,
+  type PolicyNode,
+} from "./policySharing";
+
 export interface EncryptedSharePackage {
   encrypted_share: string;
   commitment: string;
@@ -588,6 +595,13 @@ export async function createProtectedAssetBundle(input: {
   epoch: number;
   threshold: number;
   trustees: AssetTrusteeInput[];
+  /**
+   * When supplied, the AES key is split with policy-bound (recursive) Shamir
+   * sharing so that the cryptography enforces exactly the same access structure
+   * as the on-chain policy program. `threshold` is then only a display value
+   * (the minimum number of approvals that can satisfy the tree).
+   */
+  policyTree?: PolicyNode | null;
 }): Promise<{
   ciphertext: string;
   nonce: string;
@@ -597,7 +611,8 @@ export async function createProtectedAssetBundle(input: {
 }> {
   if (!globalThis.crypto?.subtle) throw new Error("Web Crypto is unavailable. Use localhost or HTTPS.");
   if (!input.plaintext) throw new Error("Enter the asset content to protect.");
-  if (input.trustees.length < 2 || input.threshold < 2 || input.threshold > input.trustees.length) throw new Error("The threshold must be between 2 and the number of assigned trustees.");
+  if (input.trustees.length < 2) throw new Error("At least two assigned trustees are required.");
+  if (!input.policyTree && (input.threshold < 2 || input.threshold > input.trustees.length)) throw new Error("The threshold must be between 2 and the number of assigned trustees.");
   if (input.trustees.some((trustee) => !trustee.public_key)) throw new Error("Every assigned trustee must have an X25519 public key configured before protecting an asset.");
 
   const aesKeyBytes = crypto.getRandomValues(new Uint8Array(32));
@@ -610,7 +625,18 @@ export async function createProtectedAssetBundle(input: {
     encoder.encode(input.plaintext),
   );
 
-  const rawShares = splitSecretGf256(aesKeyBytes, input.threshold, input.trustees.length);
+  const trusteeIds = input.trustees.map((trustee) => trustee.id);
+  let rawShares: string[];
+  let effectiveThreshold = input.threshold;
+  if (input.policyTree) {
+    validateTree(input.policyTree, trusteeIds);
+    const byTrustee = await splitSecretByPolicy(aesKeyBytes, input.policyTree, trusteeIds);
+    rawShares = trusteeIds.map((id) => byTrustee.get(id)!);
+    effectiveThreshold = minimumApprovals(input.policyTree);
+  } else {
+    rawShares = splitSecretGf256(aesKeyBytes, input.threshold, input.trustees.length);
+  }
+  aesKeyBytes.fill(0); // best-effort wipe of the raw key once it has been split
   const encryptedShares = await Promise.all(input.trustees.map(async (trustee, index) => {
     const encrypted = await encryptShareForTrustee(rawShares[index], trustee.public_key!, input.policyId, trustee.id, input.epoch);
     return {
@@ -624,7 +650,7 @@ export async function createProtectedAssetBundle(input: {
     ciphertext: encodeBase64(new Uint8Array(ciphertext)),
     nonce: encodeBase64(nonce),
     aad: encodeBase64(aad),
-    threshold: input.threshold,
+    threshold: effectiveThreshold,
     shares: encryptedShares,
   };
 }
