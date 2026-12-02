@@ -89,8 +89,9 @@ export function Dashboard() {
         <section className="card">
           <small className="eyebrow">YOUR ROLE</small>
           <h3>Independent recovery authorization</h3>
-          <p>You are signed in as a trustee. Your account can authorize share-release operations only for trustee records linked to your identity.</p>
-          <p className="muted">The current API does not yet expose a trustee-specific assigned-recovery inbox. We will add that backend endpoint in the next recovery-workflow milestone.</p>
+          <p>You are signed in as a trustee. Your account can sign approvals and release encrypted shares only for trustee records linked to your identity. Nothing you do here can reveal the protected secret on its own.</p>
+          <Link className="action-link" to="/trustee-approvals">Open your approval inbox →</Link>
+          <br />
           <Link className="action-link" to="/recovery">Open share release workspace →</Link>
         </section>
       </Page>
@@ -98,10 +99,16 @@ export function Dashboard() {
   }
 
   return (
-    <Page title={user?.role === "admin" ? "System Overview" : "DeadDrop Dashboard"} sub="OVERVIEW / LIVE DATABASE STATUS">
+    <Page title={user?.role === "admin" ? "System Overview" : "DeadDrop Dashboard"} sub="OVERVIEW / LIVE DATABASE STATUS" lede="The state of your recovery protocol at a glance: policies, protected assets and the epochs they are on.">
       {error && <div className="auth-error" role="alert">{error}</div>}
       {loading ? <section className="card">Loading live protocol data…</section> : (
         <>
+          <nav className="protocol-steps" aria-label="Recovery protocol">
+            <Link className="protocol-step" to="/policies"><strong>Define policy</strong><span>Compose AND / OR / threshold rules over your trustees and register them on-chain.</span><em>POLICIES →</em></Link>
+            <Link className="protocol-step" to="/assets"><strong>Protect asset</strong><span>Encrypt in the browser; the key is split along the policy tree, one share per trustee.</span><em>ASSETS →</em></Link>
+            <Link className="protocol-step" to="/recovery"><strong>Recover</strong><span>Trustees sign EIP-712 approvals; the contract checks the policy before shares are released.</span><em>RECOVERY →</em></Link>
+            <Link className="protocol-step" to="/rotation"><strong>Rotate shares</strong><span>Issue fresh shares for a new epoch without changing the encrypted asset.</span><em>ROTATION →</em></Link>
+          </nav>
           <div className="grid">
             <section className="card stat-card"><small>Active Policies</small><h2>{policies.filter((item) => item.active).length}</h2></section>
             <section className="card stat-card"><small>Protected Assets</small><h2>{assets.length}</h2></section>

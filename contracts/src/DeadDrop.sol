@@ -40,6 +40,11 @@ contract DeadDrop {
 
     address public owner;
 
+    /// @dev Rotation re-commits every asset of a policy in one transaction and
+    ///      de-duplicates asset ids in O(n^2); cap n so rotation can never
+    ///      become too expensive to execute.
+    uint256 public constant MAX_ASSETS_PER_POLICY = 50;
+
     mapping(bytes32 => Policy) public policies;
     mapping(bytes32 => Recovery) public recoveries;
     mapping(bytes32 => bytes32) public recoveryArtifactHashes;
@@ -294,6 +299,7 @@ contract DeadDrop {
 
         require(policy.active, "POLICY_INACTIVE");
         require(!assets[assetKey].exists, "ASSET_EXISTS");
+        require(policyAssetCount[policyKey] < MAX_ASSETS_PER_POLICY, "TOO_MANY_ASSETS");
         require(assetHash != bytes32(0), "EMPTY_ASSET_HASH");
         require(epoch == policy.epoch, "EPOCH_MISMATCH");
         require(trusteeWallets.length == trusteeCount[policyKey], "TRUSTEE_COUNT_MISMATCH");
@@ -426,6 +432,10 @@ contract DeadDrop {
         Policy storage policy = policies[key];
 
         require(policy.active, "POLICY_INACTIVE");
+        // Policies that already protect assets must rotate through
+        // rotatePolicyAssetCommitments, otherwise policy.epoch and asset.epoch diverge
+        // and the policy can never be rotated again.
+        require(policyAssetCount[key] == 0, "USE_ASSET_ROTATION");
         require(newEpoch > policy.epoch, "EPOCH_NOT_INCREASING");
         require(newCommitments.length == trusteeCount[key], "COMMITMENT_COUNT_MISMATCH");
 
@@ -463,6 +473,8 @@ contract DeadDrop {
         require(bytes(recoveryId).length > 0, "EMPTY_RECOVERY_ID");
         require(bytes(policyId).length > 0, "EMPTY_POLICY_ID");
         require(policy.active, "POLICY_INACTIVE");
+        // Prevents recovery-id squatting and request spam by arbitrary addresses.
+        require(msg.sender == owner || trustees[policyKey][msg.sender], "NOT_AUTHORIZED_REQUESTER");
         require(recoveries[recoveryKey].state == RecoveryState.None, "RECOVERY_EXISTS");
         require(incidentHash != bytes32(0), "EMPTY_INCIDENT_HASH");
         require(expiresAt > block.timestamp + policy.timelockDuration, "INVALID_EXPIRY");
@@ -547,28 +559,18 @@ contract DeadDrop {
         Policy storage policy = policies[recovery.policyKey];
 
         require(recovery.state == RecoveryState.Requested, "NOT_PENDING");
+        // The artifact hash is recorded permanently and is not covered by trustee
+        // signatures, so an arbitrary caller must not be able to choose it.
+        require(
+            msg.sender == recovery.requester || msg.sender == owner || trustees[recovery.policyKey][msg.sender],
+            "NOT_AUTHORIZED_EXECUTOR"
+        );
         require(block.timestamp >= recovery.executeAfter, "TIMELOCK_ACTIVE");
         require(block.timestamp < recovery.expiresAt, "RECOVERY_EXPIRED");
         require(policy.active, "POLICY_INACTIVE");
         require(policy.version == recovery.policyVersion && policy.epoch == recovery.policyEpoch, "POLICY_CHANGED");
 
-        bytes memory program = policyPrograms[recovery.policyKey];
-
-        if (program.length > 0) {
-            uint256 count = trusteeCount[recovery.policyKey];
-            bool[] memory trusteeApprovals = new bool[](count);
-
-            for (uint256 i = 0; i < count; i++) {
-                address wallet = trusteeAtIndex[recovery.policyKey][uint8(i)];
-
-                trusteeApprovals[i] = approved[key][wallet];
-            }
-
-            require(PolicyProgram.evaluate(program, trusteeApprovals), "POLICY_NOT_SATISFIED");
-        } else {
-            // Compatibility for legacy flat-quorum policies.
-            require(recovery.approvals >= policy.quorum, "QUORUM_NOT_MET");
-        }
+        require(_policySatisfied(key, recovery.policyKey), "POLICY_NOT_SATISFIED");
 
         require(artifactHash != bytes32(0), "EMPTY_ARTIFACT_HASH");
 
@@ -581,6 +583,39 @@ contract DeadDrop {
     // ---------------------------------------------------------------------
     // Read helpers
     // ---------------------------------------------------------------------
+
+    /// @notice True when the approvals recorded for `recoveryId` satisfy the policy.
+    /// @dev    The backend MUST use this (not a flat approval count) before releasing
+    ///         any encrypted trustee share. It ignores timelock/expiry on purpose so
+    ///         callers can combine it with their own time checks.
+    function isPolicySatisfied(string calldata recoveryId) external view returns (bool) {
+        bytes32 key = keccak256(bytes(recoveryId));
+        Recovery storage recovery = recoveries[key];
+
+        if (recovery.state == RecoveryState.None || recovery.state == RecoveryState.Cancelled) {
+            return false;
+        }
+
+        return _policySatisfied(key, recovery.policyKey);
+    }
+
+    function _policySatisfied(bytes32 recoveryKey, bytes32 policyKey) internal view returns (bool) {
+        bytes memory program = policyPrograms[policyKey];
+
+        if (program.length > 0) {
+            uint256 count = trusteeCount[policyKey];
+            bool[] memory trusteeApprovals = new bool[](count);
+
+            for (uint256 i = 0; i < count; i++) {
+                trusteeApprovals[i] = approved[recoveryKey][trusteeAtIndex[policyKey][uint8(i)]];
+            }
+
+            return PolicyProgram.evaluate(program, trusteeApprovals);
+        }
+
+        // Compatibility for legacy flat-quorum policies.
+        return recoveries[recoveryKey].approvals >= policies[policyKey].quorum;
+    }
 
     function getCommitments(string calldata policyId) external view returns (bytes32[] memory) {
         return commitments[keccak256(bytes(policyId))];

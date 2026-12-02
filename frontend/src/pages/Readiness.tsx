@@ -58,7 +58,7 @@ export function Readiness() {
   }, [selectedId]);
 
   return (
-    <Page title="Share Readiness Monitor" sub="LIVE STRUCTURAL VALIDATION / CRYPTOGRAPHIC STATUS">
+    <Page title="Share Readiness Monitor" sub="LIVE STRUCTURAL VALIDATION / CRYPTOGRAPHIC STATUS" lede="Check that every trustee holds a well-formed encrypted share before an emergency, not during one.">
       {error && <div className="auth-error" role="alert">{error}</div>}
       <section className="card">
         <div className="section-heading"><div><small className="eyebrow">PROTECTED ASSET</small><h3>Choose an asset to inspect</h3></div></div>

@@ -1,4 +1,10 @@
 
+import {
+  splitSecretByPolicy,
+  validateTree,
+  type PolicyNode,
+} from "./policySharing";
+
 const SHARE_ALGORITHM = "X25519-HKDF-SHA256-AES-256-GCM";
 const encoder = new TextEncoder();
 
@@ -322,6 +328,8 @@ export async function createRotatedAssetShares(input: {
   newEpoch: number;
   threshold: number;
   trustees: RotationTrustee[];
+  /** When present the new shares keep the policy-bound access structure. */
+  policyTree?: PolicyNode | null;
 }): Promise<RotatedAssetShares> {
   if (!globalThis.crypto?.subtle) {
     throw new Error(
@@ -374,11 +382,24 @@ export async function createRotatedAssetShares(input: {
     );
   }
 
-  const rawShares = splitSecret(
-    input.aesKeyBytes,
-    input.threshold,
-    input.trustees.length,
-  );
+  let rawShares: string[];
+
+  if (input.policyTree) {
+    // Never downgrade a policy-bound asset to a flat threshold on rotation.
+    validateTree(input.policyTree, trusteeIds);
+    const byTrustee = await splitSecretByPolicy(
+      input.aesKeyBytes,
+      input.policyTree,
+      trusteeIds,
+    );
+    rawShares = trusteeIds.map((id) => byTrustee.get(id)!);
+  } else {
+    rawShares = splitSecret(
+      input.aesKeyBytes,
+      input.threshold,
+      input.trustees.length,
+    );
+  }
 
   const encryptedShares = await Promise.all(
     input.trustees.map((trustee, index) =>
@@ -413,6 +434,7 @@ export async function createPolicyRotationRequest(input: {
   }>;
   policyId: string;
   trustees: RotationTrustee[];
+  policyTree?: PolicyNode | null;
 }): Promise<PolicyRotationRequest> {
   if (
     !Number.isInteger(input.expectedEpoch) ||
@@ -448,6 +470,7 @@ export async function createPolicyRotationRequest(input: {
         newEpoch,
         threshold: asset.threshold,
         trustees: input.trustees,
+        policyTree: input.policyTree ?? null,
       }),
     ),
   );

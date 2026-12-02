@@ -21,6 +21,12 @@ import {
   type ShareReleaseChallenge,
 } from "../lib/crypto/shareRelease";
 import { storeRecoveredAssetKey } from "../lib/crypto/rotationKeyVault";
+import {
+  canReconstruct,
+  isTreeShare,
+  reconstructSecretByPolicy,
+  type PolicyNode,
+} from "../lib/crypto/policySharing";
 
 interface ReleasedShare {
   recovery_id: string;
@@ -142,9 +148,25 @@ export function Recovery() {
 
   const collectedCount = activeVerifiedShares.length;
 
+  // Policy-bound assets must satisfy the policy tree, not just a share count:
+  // Alice + Carol is two shares but not an authorised set for
+  // (Alice AND Bob) OR (Carol AND Dave).
+  const assetPolicyTree = (policies.find(
+    (item) => item.id === assetMetadata?.policy_id,
+  )?.policy_tree ?? null) as unknown as PolicyNode | null;
+
+  const usesPolicyShares =
+    activeVerifiedShares.length > 0 &&
+    activeVerifiedShares.every((share) => isTreeShare(share.value));
+
   const readyForReconstruction =
     threshold !== null &&
-    collectedCount >= threshold;
+    (usesPolicyShares && assetPolicyTree
+      ? canReconstruct(
+          assetPolicyTree,
+          new Set(activeVerifiedShares.map((share) => share.trusteeId)),
+        )
+      : collectedCount >= threshold);
 
   // Load active supported policies.
   useEffect(() => {
@@ -211,7 +233,7 @@ export function Recovery() {
 
         if (
           !Number.isInteger(payload.threshold) ||
-          payload.threshold < 2
+          payload.threshold < 1
         ) {
           throw new Error(
             "The protected asset has an invalid cryptographic threshold.",
@@ -747,12 +769,16 @@ export function Recovery() {
         );
       }
 
-      const selected = activeVerifiedShares.slice(
-        0,
-        encryptedPayload.threshold,
-      );
+      const policyBound =
+        usesPolicyShares && assetPolicyTree !== null;
 
-      if (selected.length < encryptedPayload.threshold) {
+      // Policy-bound shares: use every verified share and let the tree decide.
+      // Flat shares: first `threshold` shares, as before.
+      const selected = policyBound
+        ? activeVerifiedShares
+        : activeVerifiedShares.slice(0, encryptedPayload.threshold);
+
+      if (!policyBound && selected.length < encryptedPayload.threshold) {
         throw new Error(
           `You need ${encryptedPayload.threshold} verified shares for this recovery and asset.`,
         );
@@ -794,9 +820,18 @@ export function Recovery() {
       }
 
       // Reconstruct the AES key from the verified Shamir shares.
-      const aesKey = reconstructSecretFromShares(
-        selected.map((share) => share.value),
-      );
+      const aesKey =
+        policyBound && assetPolicyTree
+          ? await reconstructSecretByPolicy(
+              assetPolicyTree,
+              selected.map((share) => ({
+                trusteeId: share.trusteeId,
+                value: share.value,
+              })),
+            )
+          : reconstructSecretFromShares(
+              selected.map((share) => share.value),
+            );
 
       // Decrypt the protected asset locally.
       const plaintextBytes = await decryptProtectedAsset(
@@ -917,7 +952,8 @@ export function Recovery() {
   return (
     <Page
       title="Emergency Recovery"
-      sub="Governance approval, trustee authorization, and local cryptographic verification."
+      sub="GOVERNANCE APPROVAL / TRUSTEE AUTHORIZATION / LOCAL VERIFICATION"
+      lede="Recovery succeeds only when the registered policy is satisfied on-chain and enough released shares are combined in your browser. Neither the backend nor the contract ever sees the secret."
     >
       <section className="card recovery-intro">
         <div className="recovery-heading">

@@ -122,7 +122,7 @@ export function Admin() {
   }
 
   return (
-    <Page title="Administration" sub="IDENTITY / TRUSTEE DIRECTORY / ACCESS GOVERNANCE">
+    <Page title="Administration" sub="IDENTITY / TRUSTEE DIRECTORY / ACCESS GOVERNANCE" lede="Provision accounts, link trustee records to wallets and encryption keys, and keep every role boundary explicit.">
       {error && <div className="auth-error" role="alert">{error}</div>}
       {success && <div className="admin-success" role="status">{success}</div>}
       <div className="admin-columns">

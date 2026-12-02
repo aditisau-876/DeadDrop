@@ -3,6 +3,7 @@ import { BrowserProvider, Contract } from "ethers";
 import { Page } from "../components/Page";
 import { authApiRequest } from "../lib/authApi";
 import { createProtectedAssetBundle } from "../lib/crypto/recovery";
+import { minimumApprovals, type PolicyNode } from "../lib/crypto/policySharing";
 
 interface AssetItem {
   id: string;
@@ -19,7 +20,7 @@ interface PolicyItem {
   active: boolean;
   epoch: number;
   trustee_ids: string[];
-  policy_tree: { type?: string; children?: Array<{ type?: string }> } | null;
+  policy_tree: PolicyNode | null;
 }
 interface TrusteeItem {
   id: string;
@@ -70,7 +71,7 @@ export function Assets() {
     setPolicies(policyItems);
     setTrustees(trusteeItems);
     if (!selectedPolicyId) {
-      const first = policyItems.find((item) => item.active && item.policy_tree?.type === "THRESHOLD" && item.policy_tree.children?.every((child) => child.type === "LEAF"));
+      const first = policyItems.find((item) => item.active && item.policy_tree !== null);
       if (first) setSelectedPolicyId(first.id);
     }
   }
@@ -87,7 +88,7 @@ export function Assets() {
         setAssets(assetItems);
         setPolicies(policyItems);
         setTrustees(trusteeItems);
-        const first = policyItems.find((item) => item.active && item.policy_tree?.type === "THRESHOLD" && item.policy_tree.children?.every((child) => child.type === "LEAF"));
+        const first = policyItems.find((item) => item.active && item.policy_tree !== null);
         if (first) setSelectedPolicyId(first.id);
       })
       .catch((err: unknown) => {
@@ -118,7 +119,7 @@ export function Assets() {
       setError("Every assigned trustee needs an X25519 public encryption key. Configure these in Administration before protecting an asset.");
       return;
     }
-    if (threshold < 2 || threshold > assignedTrustees.length) {
+    if (!selectedPolicy.policy_tree && (threshold < 2 || threshold > assignedTrustees.length)) {
       setError("The cryptographic threshold must be between 2 and the assigned trustee count.");
       return;
     }
@@ -131,6 +132,7 @@ export function Assets() {
         policyId: selectedPolicy.id,
         epoch: selectedPolicy.epoch,
         threshold,
+        policyTree: selectedPolicy.policy_tree,
         trustees: assignedTrustees.map((trustee) => ({
           id: trustee.id,
           name: trustee.name,
@@ -199,28 +201,32 @@ export function Assets() {
   }
 
   return (
-    <Page title="Protected Assets" sub="CLIENT-SIDE ENCRYPTION / ASSET-SCOPED SHARE COMMITMENTS">
+    <Page title="Protected Assets" sub="CLIENT-SIDE ENCRYPTION / ASSET-SCOPED SHARE COMMITMENTS" lede="Secrets are encrypted before they leave your browser. The backend only ever stores ciphertext and trustee-encrypted shares.">
       {error && <div className="auth-error" role="alert">{error}</div>}
       {success && <div className="admin-success" role="status">{success}</div>}
 
       <section className="card">
         <small className="eyebrow">OWNER WORKFLOW</small>
         <h3>Protect a new asset</h3>
-        <p className="muted">The content is encrypted in your browser with AES-256-GCM. Its key is split into threshold shares and each share is encrypted for its assigned trustee using X25519. Only ciphertext and encrypted shares are sent to the backend. Choose a flat threshold policy that has been registered on-chain before anchoring the asset commitments.</p>
+        <p className="muted">The content is encrypted in your browser with AES-256-GCM. Its key is split along the policy tree and each share is encrypted for its assigned trustee using X25519. Only ciphertext and encrypted shares are sent to the backend. Register the policy on-chain before anchoring the asset commitments.</p>
         <form className="admin-form" onSubmit={createAsset}>
           <label>Recovery policy
             <select required value={selectedPolicyId} onChange={(event) => setSelectedPolicyId(event.target.value)}>
-              {policies.filter((policy) => policy.active && policy.policy_tree?.type === "THRESHOLD" && policy.policy_tree.children?.every((child) => child.type === "LEAF")).map((policy) => <option key={policy.id} value={policy.id}>{policy.name}</option>)}
+              {policies.filter((policy) => policy.active && policy.policy_tree !== null).map((policy) => <option key={policy.id} value={policy.id}>{policy.name}</option>)}
             </select>
           </label>
           <div className="row"><span>Active trustees assigned</span><strong>{assignedTrustees.length}</strong></div>
           <label>Asset name<input required maxLength={120} value={assetName} onChange={(event) => setAssetName(event.target.value)} placeholder="e.g. Recovery document" /></label>
           <label>Description<textarea rows={2} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
           <label>Secret / content to protect<textarea required rows={5} value={plaintext} onChange={(event) => setPlaintext(event.target.value)} placeholder="Enter the content. It will be encrypted locally before upload." /></label>
-          <label>Required shares to reconstruct (threshold)
-            <input type="number" min={2} max={Math.min(16, Math.max(2, assignedTrustees.length))} value={threshold} onChange={(event) => setThreshold(Number(event.target.value))} />
-          </label>
-          <small className="block-muted">Each assigned trustee receives one encrypted share. At least the selected threshold is required to reconstruct the AES key.</small>
+          {selectedPolicy?.policy_tree ? (
+            <div className="row"><span>Cryptographic access structure</span><strong>Policy-bound · min. {minimumApprovals(selectedPolicy.policy_tree)} trustees</strong></div>
+          ) : (
+            <label>Required shares to reconstruct (threshold)
+              <input type="number" min={2} max={Math.min(16, Math.max(2, assignedTrustees.length))} value={threshold} onChange={(event) => setThreshold(Number(event.target.value))} />
+            </label>
+          )}
+          <small className="block-muted">Each assigned trustee receives one encrypted share. The key is split along the policy tree, so only trustee sets that satisfy the registered policy (for example, Alice AND Bob, OR Carol AND Dave) can reconstruct it. A cross-branch pair such as Alice + Carol cannot.</small>
           <button type="submit" disabled={busy || !selectedPolicy || assignedTrustees.length < 2}>{busy ? "ENCRYPTING & PROTECTING…" : "ENCRYPT & PROTECT ASSET"}</button>
         </form>
       </section>

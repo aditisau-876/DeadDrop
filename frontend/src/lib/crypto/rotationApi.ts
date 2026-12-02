@@ -2,6 +2,7 @@
 import { BrowserProvider, Contract } from "ethers";
 import { authApiRequest } from "../authApi";
 
+import type { PolicyNode } from "./policySharing";
 import {
   createPolicyRotationRequest,
   type RotationTrustee,
@@ -13,6 +14,7 @@ interface PolicyRotationDetails {
   version: number;
   active: boolean;
   trustee_ids: string[];
+  policy_tree?: PolicyNode | null;
 }
 
 interface RotationAsset {
@@ -153,7 +155,7 @@ export async function rotatePolicyShares(
 
     if (
       !Number.isInteger(asset.threshold) ||
-      asset.threshold < 2 ||
+      asset.threshold < 1 ||
       asset.threshold > policy.trustee_ids.length
     ) {
       throw new Error(
@@ -227,6 +229,7 @@ export async function rotatePolicyShares(
       expectedEpoch: policy.epoch,
       policyId: policy.id,
       trustees: trusteeRecords,
+      policyTree: policy.policy_tree ?? null,
       assets: assets.map((asset) => ({
         assetId: asset.id,
         aesKeyBytes: input.recoveredAssetKeys.get(asset.id)!,
