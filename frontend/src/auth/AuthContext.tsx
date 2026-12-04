@@ -7,12 +7,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { authApiRequest } from "../lib/authApi";
-import {
-  clearAccessToken,
-  getAccessToken,
-  saveAccessToken,
-} from "./authStorage";
+import { authApiRequest, refreshSession, signOutRequest } from "../lib/authApi";
+import { clearAccessToken, onSessionLost, saveAccessToken } from "./authStorage";
 
 export type UserRole = "owner" | "trustee" | "admin";
 
@@ -37,7 +33,7 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (fullName: string, email: string, password: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
 
@@ -47,17 +43,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // The access token is memory-only, so a page load starts by silently refreshing from
+  // the HttpOnly cookie. No cookie or an invalid one simply means "signed out".
   const refreshUser = useCallback(async () => {
-    const token = getAccessToken();
-    if (!token) {
-      setUser(null);
-      setIsLoading(false);
-      return;
-    }
-
     try {
-      const currentUser = await authApiRequest<AuthUser>("/api/auth/me");
-      setUser(currentUser);
+      const session = await refreshSession();
+      setUser(session ? session.user : null);
     } catch {
       clearAccessToken();
       setUser(null);
@@ -69,6 +60,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refreshUser();
   }, [refreshUser]);
+
+  // A request that could not be refreshed (revoked, expired or replayed session).
+  useEffect(() => onSessionLost(() => setUser(null)), []);
 
   const login = useCallback(async (email: string, password: string) => {
     const result = await authApiRequest<AuthTokenResponse>("/api/auth/login", {
@@ -93,8 +87,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(result.user);
   }, []);
 
-  const logout = useCallback(() => {
-    clearAccessToken();
+  const logout = useCallback(async () => {
+    await signOutRequest(); // revokes the refresh-token family server-side and clears the cookie
     setUser(null);
   }, []);
 

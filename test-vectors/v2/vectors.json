@@ -1,0 +1,697 @@
+{
+ "canonical": [
+  {
+   "encoded": "0000000261620000000163",
+   "parts": [
+    [
+     "str",
+     "ab"
+    ],
+    [
+     "str",
+     "c"
+    ]
+   ]
+  },
+  {
+   "encoded": "0000000161000000026263",
+   "parts": [
+    [
+     "str",
+     "a"
+    ],
+    [
+     "str",
+     "bc"
+    ]
+   ]
+  },
+  {
+   "encoded": "0000000800000000000000070000000200ff00000002c3a9",
+   "parts": [
+    [
+     "int",
+     7
+    ],
+    [
+     "hex",
+     "00ff"
+    ],
+    [
+     "str",
+     "\u00e9"
+    ]
+   ]
+  }
+ ],
+ "envelope": {
+  "aad": "0000000b4465616444726f702f7632000000036161640000002012d6f57a634d5555e0b0ffcc87ab890c3e3bbc9eb10768b1ab981925bd34298b0000000c73686172652d62756e646c65",
+  "bundle": {
+   "0": [
+    "0500000000000000000000000000000000000000000000000000000000000000",
+    "0600000000000000000000000000000000000000000000000000000000000000"
+   ],
+   "3": [
+    "ecd3f55c1a631258d69cf7a2def9de1400000000000000000000000000000010",
+    "0900000000000000000000000000000000000000000000000000000000000000"
+   ]
+  },
+  "bundle_encoded": "000000080000000000000002000000540000000800000000000000000000002005000000000000000000000000000000000000000000000000000000000000000000002006000000000000000000000000000000000000000000000000000000000000000000005400000008000000000000000300000020ecd3f55c1a631258d69cf7a2def9de1400000000000000000000000000000010000000200900000000000000000000000000000000000000000000000000000000000000",
+  "ciphertext": "c4f69a9a4191c00dc7b4b8b44078b19420f72c903a22ce2c47e4a751357f065b45d5ba8679f0d16e5d50cc13edf5539355475c87063d5c71c0cd4d94caa4e54ccad5cff89cf48daf6c7094e898799ca141201f708210081e58fff33573c2b0beb0555559a7c53cd8a4e385c968427a35c51baedbccc0cc858d6a152579d55ded9ba0ac1ded124a1fd0c8a745b51c3348c8c2d62bb6c5a6b15373885f23258102b7b3ae4564c92133f6e6e64f00fc7cfd523dacbc5d7716349c6dce806d821b78fc7571732c0f56c8c8d966b0",
+  "context": {
+   "asset_id": "asset-1",
+   "chain_id": 31337,
+   "contract_address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+   "epoch": 3,
+   "governance_version": 2,
+   "key_generation": 1,
+   "membership_hash": "17373ca1c7634a4be4a13861a891abd975ec916caab8f3dcf5142fa4997d0b96",
+   "policy_id": "policy-1",
+   "recipient_public_key": "01f25aaa1ff30bf5c4f1cea1618268ef7ef3eb5f3646a45e16acb968d9c90578",
+   "trustee_id": "alice"
+  },
+  "enc": "f025a5a01c5ac74b40df94e7301d254cfbd0bae63653ba8a8ea4cfc8f966b84c",
+  "ephemeral_sk": "953ed850c3aca7ce0f9d103af6e49352107d9c4c4bb0d0c3a542c49cb2a1a1df",
+  "info": "0000000b4465616444726f702f763200000008656e76656c6f7065000000080000000000007a690000002a3078356662646232333135363738616665636233363766303332643933663634326636343138306161330000000761737365742d3100000008706f6c6963792d310000000800000000000000020000002017373ca1c7634a4be4a13861a891abd975ec916caab8f3dcf5142fa4997d0b9600000008000000000000000100000008000000000000000300000005616c6963650000002001f25aaa1ff30bf5c4f1cea1618268ef7ef3eb5f3646a45e16acb968d9c90578",
+  "recipient_sk": "b4fc2c1db3d7a658773e18f33e48bc8f1eb57ea4082aa9f7d26c28936d8781b1"
+ },
+ "hpke": {
+  "aad": "7665632d616164",
+  "ciphertext": "64ef21b86028f391fcf6800a77e31db6683a38e1914d065a6667d22698b2807e",
+  "enc": "f025a5a01c5ac74b40df94e7301d254cfbd0bae63653ba8a8ea4cfc8f966b84c",
+  "ephemeral_sk": "953ed850c3aca7ce0f9d103af6e49352107d9c4c4bb0d0c3a542c49cb2a1a1df",
+  "info": "7665632d696e666f",
+  "plaintext": "766563746f7220706c61696e74657874",
+  "recipient_pk": "01f25aaa1ff30bf5c4f1cea1618268ef7ef3eb5f3646a45e16acb968d9c90578",
+  "recipient_sk": "b4fc2c1db3d7a658773e18f33e48bc8f1eb57ea4082aa9f7d26c28936d8781b1"
+ },
+ "kdf": {
+  "asset_id": "asset-1",
+  "dek": "04992dc96763cd63811c203ea53e95d743c5d1ce44229598392f63d6cf058231",
+  "kcv": "c2adf37d53fab3623127bcda910e92e493b80c58713c66898b1b86c684237c9f",
+  "kcv_generation_2": "929a8a850c56f8cff4d9948e322253995cb0637b2f747d3f6488b637acd34354",
+  "key_generation": 1,
+  "policy_id": "policy-1",
+  "salt": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "secret": "10c2cb65eb7bbcb4e3cbaefc6afbcdcb9ab2f041346cb1cf11ac2dc3ce33cb09"
+ },
+ "pok": {
+  "context": "000000056472696c6c0000000761737365742d31000000080000000000000001000000080000000000000003000000056e6f6e6365",
+  "leaf": 1,
+  "proof": "661b1b51af5cf07484e8b158be94c6a246ed2b201d7412cc3691e465ccbeec4c746490f9a0e1e6bd227de3d66a0d859c0dcf6f575b0192854e0a59d16a90420389ba3ebd81ca133dbdd80c53185fdf0f98b13b00c35f7e13d938b86923744b0a",
+  "rng_seed": "7665632f706f6b",
+  "tree": "nested",
+  "vss": "nested"
+ },
+ "redistribution": {
+  "base_seed": "7665632f7265646973742f62617365",
+  "coefficients": {
+   "0": "0200000000000000000000000000000000000000000000000000000000000000",
+   "1": "ecd3f55c1a631258d69cf7a2def9de1400000000000000000000000000000010"
+  },
+  "dealer_leaves": [
+   0,
+   1
+  ],
+  "dealer_seeds": [
+   "7665632f7265646973742f6430",
+   "7665632f7265646973742f6431"
+  ],
+  "new_commitment_digest": "2bce7dc89879d2f47da8334b096f202e9ea354226f3a995c23e348920b2cd227",
+  "new_commitment_tree": {
+   "nodes": [
+    {
+     "path": [],
+     "points": [
+      "886c907f01a2aff85082c2014b7f299ca994c0be821cb3276db7f777e157821f",
+      "46be3b3bdea96b92191ba97522edfef9ae07cf329d8b892049ced6dcf7f80e07"
+     ]
+    }
+   ],
+   "root": "2e09f5a7b884e5aefa94fe5c4a792f90b419afcf3460b6a1075680936373aa35",
+   "tree_hash": "3ca1776734cd51f77f0559151c29ce68996f900f97664b5cf6ef5a315039ac52"
+  },
+  "new_shares": {
+   "0": [
+    "6d7eea3be79eea2b4b5aa527ff6f831b4a1e4c5e544e891e2acc80be532bb905",
+    "cba95f3707270ed56dcb5e766019a348078a17423d504080c4a69b00b2c29705"
+   ],
+   "1": [
+    "cf1edfafcb282cb13459d5fd231357e22762ec2d124394828df1c242b3860902",
+    "6b906fdbf292f31bf8d0c26ee6d3b892f2495a3c337abd4036e16d9e4ff54702"
+   ],
+   "2": [
+    "d1df82398165f0295e77b3dd8cca4da3750e1efec098f32731f5652c2a8f900e",
+    "7082789268ea35a55ceee1ae66fed75fad305716aa13745fd380e82172f53a04"
+   ]
+  },
+  "new_tree": {
+   "children": [
+    {
+     "trustee_id": "a",
+     "type": "LEAF"
+    },
+    {
+     "trustee_id": "e",
+     "type": "LEAF"
+    },
+    {
+     "trustee_id": "f",
+     "type": "LEAF"
+    }
+   ],
+   "type": "AND"
+  },
+  "old_tree": "nested"
+ },
+ "refresh": {
+  "base_seed": "7665632f726566726573682f62617365",
+  "contribution_roots": [
+   "0000000000000000000000000000000000000000000000000000000000000000",
+   "0000000000000000000000000000000000000000000000000000000000000000"
+  ],
+  "contributor_seeds": [
+   "7665632f726566726573682f6331",
+   "7665632f726566726573682f6332"
+  ],
+  "new_commitment_digest": "38407b119d95236c5977918986d2ad271df83794d2b84eeb0eebce7a88d514ed",
+  "new_commitment_tree": {
+   "nodes": [
+    {
+     "path": [
+      0
+     ],
+     "points": [
+      "4ee0690afe7ecf1a1c190a2adb99d2eeb15ef10aaf350abb96642bf514b8516b"
+     ]
+    },
+    {
+     "path": [
+      1
+     ],
+     "points": [
+      "e22268ac0b77191669b6b9bf98056f8c22fb96b2ee4374bf0fb08ab0014d1b0f"
+     ]
+    }
+   ],
+   "root": "56f0eb69dd8e85d071cad7bfdb47b81d16fc5d2ac237a517428b75cea50a6e43",
+   "tree_hash": "08c91f6e3151e0fc4e3f13d232bbd36a7c065e852d398b1cdbe6ffb9a39ee86f"
+  },
+  "new_shares": {
+   "0": [
+    "fa4f317aaa7fe1fd4b779909157987bbdfa3a49baf575432b635dc538976dc0d",
+    "ae11f6f23b13c4fb00bf52f7f9f040b0b71cff634dd1e8611e53b1cd2d6c4c0c"
+   ],
+   "1": [
+    "2b6d036977338500942c20bf9f8d911e5a6b83bd18194070d0c92e9b15202007",
+    "7b6ed26afff911b69ff62c3603057539a62bf10177300bfa7b2f77db8cef8809"
+   ],
+   "2": [
+    "e9ff7939365a0c0f4b1c6fc7e99d98448d4ff77172c183dae4d7d1fe2bff9b04",
+    "584ce866cee1fd40390963f7bab0f854f4ca9c26db9b94ef1a0c2b518ea83100"
+   ],
+   "3": [
+    "f6a08a44a94bed7a6813c3dd27d19245b5c2286a9eec9ec02d0e1af15a319f04",
+    "bcb7acaf3efa9798e62745d9637ec3971f882c8792c5621575a16ae24d685301"
+   ]
+  },
+  "tree": "nested"
+ },
+ "ristretto": {
+  "from_uniform": [
+   {
+    "input": "5d1be09e3d0c82fc538112490e35701979d99e06ca3e2b5b54bffe8b4dc772c14d98b696a1bbfb5ca32c436cc61c16563790306c79eaca7705668b47dffe5bb6",
+    "output": "3066f82a1a747d45120d1740f14358531a8f04bbffe6a819f86dfe50f44a0a46"
+   },
+   {
+    "input": "a7cf94e659aecddb61d5bbdfe5a9f028bd39bc38139e468ecab498398736c3178a39b8ee764217b87fbe9db5cb9d901f355df7bde284040318a013145fe47d5a",
+    "output": "5ab905fb98b483a57be9af90ac9b8ae4fea970b32d6fdb19d7986a1eb86b1c37"
+   }
+  ],
+  "generator_h": "08c201e52fdabaf79823f141d71add36f75b980bc0bc1232f41680068909b922",
+  "invalid_encodings": [
+   "",
+   "00000000000000000000000000000000000000000000000000000000000000",
+   "000000000000000000000000000000000000000000000000000000000000000000",
+   "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+   "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "0100000000000000000000000000000000000000000000000000000000000000",
+   "ebffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+   "0200000000000000000000000000000000000000000000000000000000000000",
+   "0800000000000000000000000000000000000000000000000000000000000000",
+   "0a00000000000000000000000000000000000000000000000000000000000000",
+   "0c00000000000000000000000000000000000000000000000000000000000000",
+   "0e00000000000000000000000000000000000000000000000000000000000000",
+   "1000000000000000000000000000000000000000000000000000000000000000"
+  ],
+  "multiples": {
+   "0": "0000000000000000000000000000000000000000000000000000000000000000",
+   "1": "e2f2ae0a6abc4e71a884a961c500515f58e30b6aa582dd8db6a65945e08d2d76",
+   "2": "6a493210f7499cd17fecb510ae0cea23a110e8d5b901f8acadd3095c73a3b919",
+   "3": "94741f5d5d52755ece4f23f044ee27d5d1ea1e2bd196b462166b16152a9d0259",
+   "4": "da80862773358b466ffadfe0b3293ab3d9fd53c5ea6c955358f568322daf6a57",
+   "5": "e882b131016b52c1d3337080187cf768423efccbb517bb495ab812c4160ff44e",
+   "6": "f64746d3c92b13050ed8d80236a7f0007c3b3f962f5ba793d19a601ebb1df403",
+   "7": "44f53520926ec81fbd5a387845beb7df85a96a24ece18738bdcfa6a7822a176d",
+   "8": "903293d8f2287ebe10e2374dc1a53e0bc887e592699f02d077d5263cdd55601c"
+  },
+  "scalar_mul": [
+   {
+    "k": "16b8225c03c468aa67ca547933e3f0f431808de27744300188e0b139fec33700",
+    "point": "3e79dd432180995c7e6fe0fe386b87b659a2ad9c2b041cd0ea35bcee3a27111b"
+   },
+   {
+    "k": "1b04d8d4bbd14e1687704321c4532b3c7284f61d40b227fefa1e94372454d80d",
+    "point": "16a6910d3e4753f27c8843ea1d372e552ecea77361cbce38cd0f7048d8852468"
+   },
+   {
+    "k": "e9ef37dbcf9dce82c941320db33461eb2f3ca52ab7fe5d3407b40819dbc96f06",
+    "point": "dc0f4b9af35fa4c1333cae89cc07c52bb78fe160d946d81af10e5dd2ae6bf35f"
+   }
+  ]
+ },
+ "trees": {
+  "mixed": {
+   "immune_leaves": [],
+   "minimal_sets": [
+    [
+     "a",
+     "b"
+    ],
+    [
+     "c",
+     "d"
+    ],
+    [
+     "c",
+     "e"
+    ],
+    [
+     "d",
+     "e"
+    ]
+   ],
+   "singleton_qualified": [],
+   "tree": {
+    "children": [
+     {
+      "children": [
+       {
+        "trustee_id": "a",
+        "type": "LEAF"
+       },
+       {
+        "trustee_id": "b",
+        "type": "LEAF"
+       }
+      ],
+      "type": "AND"
+     },
+     {
+      "children": [
+       {
+        "trustee_id": "c",
+        "type": "LEAF"
+       },
+       {
+        "trustee_id": "d",
+        "type": "LEAF"
+       },
+       {
+        "trustee_id": "e",
+        "type": "LEAF"
+       }
+      ],
+      "threshold": 2,
+      "type": "THRESHOLD"
+     }
+    ],
+    "type": "OR"
+   },
+   "tree_hash": "0112896a53fcae68116a1e00914f62df7e59b0f2e80937bc049d31e8cbf2ac29"
+  },
+  "nested": {
+   "immune_leaves": [],
+   "minimal_sets": [
+    [
+     "alice",
+     "bob"
+    ],
+    [
+     "carol",
+     "dave"
+    ]
+   ],
+   "singleton_qualified": [],
+   "tree": {
+    "children": [
+     {
+      "children": [
+       {
+        "trustee_id": "alice",
+        "type": "LEAF"
+       },
+       {
+        "trustee_id": "bob",
+        "type": "LEAF"
+       }
+      ],
+      "type": "AND"
+     },
+     {
+      "children": [
+       {
+        "trustee_id": "carol",
+        "type": "LEAF"
+       },
+       {
+        "trustee_id": "dave",
+        "type": "LEAF"
+       }
+      ],
+      "type": "AND"
+     }
+    ],
+    "type": "OR"
+   },
+   "tree_hash": "08c91f6e3151e0fc4e3f13d232bbd36a7c065e852d398b1cdbe6ffb9a39ee86f"
+  },
+  "or_singleton": {
+   "immune_leaves": [
+    0
+   ],
+   "minimal_sets": [
+    [
+     "a"
+    ],
+    [
+     "b",
+     "c"
+    ]
+   ],
+   "singleton_qualified": [
+    "a"
+   ],
+   "tree": {
+    "children": [
+     {
+      "trustee_id": "a",
+      "type": "LEAF"
+     },
+     {
+      "children": [
+       {
+        "trustee_id": "b",
+        "type": "LEAF"
+       },
+       {
+        "trustee_id": "c",
+        "type": "LEAF"
+       }
+      ],
+      "type": "AND"
+     }
+    ],
+    "type": "OR"
+   },
+   "tree_hash": "83eaeb9166271bb3339a07dfe32f3e12ae9f417ecfb7f4743e6b4e713edac6b1"
+  },
+  "repeated": {
+   "immune_leaves": [],
+   "minimal_sets": [
+    [
+     "a"
+    ]
+   ],
+   "singleton_qualified": [
+    "a"
+   ],
+   "tree": {
+    "children": [
+     {
+      "trustee_id": "a",
+      "type": "LEAF"
+     },
+     {
+      "trustee_id": "a",
+      "type": "LEAF"
+     },
+     {
+      "trustee_id": "b",
+      "type": "LEAF"
+     }
+    ],
+    "threshold": 2,
+    "type": "THRESHOLD"
+   },
+   "tree_hash": "f63c83ff33717b91be52b24d482b93121528f70b37988ce5c3ed0ee56384962a"
+  },
+  "shared": {
+   "immune_leaves": [],
+   "minimal_sets": [
+    [
+     "a",
+     "b"
+    ],
+    [
+     "a",
+     "c"
+    ]
+   ],
+   "singleton_qualified": [],
+   "tree": {
+    "children": [
+     {
+      "children": [
+       {
+        "trustee_id": "a",
+        "type": "LEAF"
+       },
+       {
+        "trustee_id": "b",
+        "type": "LEAF"
+       }
+      ],
+      "type": "AND"
+     },
+     {
+      "children": [
+       {
+        "trustee_id": "a",
+        "type": "LEAF"
+       },
+       {
+        "trustee_id": "c",
+        "type": "LEAF"
+       }
+      ],
+      "type": "AND"
+     }
+    ],
+    "type": "OR"
+   },
+   "tree_hash": "e516ab1227011b37b0101fce66b7e84422ef41b990216cd9623d6b2c5af6850c"
+  }
+ },
+ "version": "deaddrop-v2-vectors-1",
+ "vss": {
+  "mixed": {
+   "blinding": "ad705e75f25cdeba58708f08a86d8a79ce73580ab3060e84b3af2ad4df5fdf08",
+   "commitment_digest": "bb823d876f0202de171493824208e126b124b50b7d0df17020cdf6d8fcc26eb2",
+   "commitment_tree": {
+    "nodes": [
+     {
+      "path": [
+       0
+      ],
+      "points": [
+       "d8cde6cc5a286c8d98aa7a835d9b226b92d06f88b911b800abcc8ee8d4662f04"
+      ]
+     },
+     {
+      "path": [
+       1
+      ],
+      "points": [
+       "92ef94c2e00bcd6be64bd3edd7a0579603380f0aff52e521aa2ac8e7b140a329"
+      ]
+     }
+    ],
+    "root": "0257064323f53e7c0b2c987f8e24379c558939815e622e32fe49183f7f8a9349",
+    "tree_hash": "0112896a53fcae68116a1e00914f62df7e59b0f2e80937bc049d31e8cbf2ac29"
+   },
+   "leaf_commitments": {
+    "0": "d8ad2623480f432ce50a404be09d01a450afc88b36b03b8782a890331d2e7d26",
+    "1": "945ab2c8c3183138d17e512c027b627b9c0f6bbda99f6cb83de51941ab276d1e",
+    "2": "e07c31198095d997fc9f389085e8c2ca24d726e7d735c9d750b308326aef6128",
+    "3": "283a0d5c98dab2336a4611d14ce23b2c90e03c1317cae00ed2a3e5d96cc9424e",
+    "4": "1a6de2da9e5597609f5cdd22faf470fa49effe7de37993a8cb61633cdc9c486e"
+   },
+   "secret": "c3407348c917df14ad6e3fda4aa7cf1ef3e3074bb39d1c2a89cea45ee6521e0c",
+   "seed": "7665632f7673732f6d69786564",
+   "shares": {
+    "0": [
+     "3c2140f1f860e4adee9f8dcaec01541050d7034a686d69e588edcfaaef331d0b",
+     "22fc50a174eafd62d2d859f4f003ba24e5c89be5f35ccbd509ed9e7acc997508"
+    ],
+    "1": [
+     "b5010d9a28aae94630d1dbba8e5cd801adcaff481d3db6a0880cfbf6f8141c0a",
+     "978743cdf6771d0b4c4124e0399ae9cffb1ddfc034b38827602a1321b9d30b08"
+    ],
+    "2": [
+     "9cc9577c2c2a0a8cfe6b413b71c4f20f591290a0f01e1b2f2b2c3bd51b3bdb0b",
+     "8b5604b5cfd6db8ad774c7da0ad84f68e092d1269e236e1d8233e37a945c110d"
+    ],
+    "3": [
+     "75523cb08f3c35035069439c97e11501bf4018f62da01934cd89d14b5123980b",
+     "7c68b49792edc60280dc070a8f483642f2b14a438940ceb650b79b2149594301"
+    ],
+    "4": [
+     "4edb20e4f24e607aa16645fdbdfe38f2246fa04b6b2118396fe767c2860b550b",
+     "5a4e5ad76f67c4d2fee03fdcf1b2fb3004d1c35f745d2e501f3b54c8fd557505"
+    ]
+   }
+  },
+  "nested": {
+   "blinding": "5ee93749b156a0591b0461e2f8c46f9f94e0c48110b4a398cceedf5cb7b4710f",
+   "commitment_digest": "7e497d688481da2f991281e946e2de5c5b9d2d21e7220e5894fa57897ace319c",
+   "commitment_tree": {
+    "nodes": [
+     {
+      "path": [
+       0
+      ],
+      "points": [
+       "30a94e731fc1da7a56c0427df01496f4a99c96c953d65e8f98e9e2b446285b36"
+      ]
+     },
+     {
+      "path": [
+       1
+      ],
+      "points": [
+       "8859d205563be97fab93af5559680ed08c36a55e7ff258b259b73b745c620863"
+      ]
+     }
+    ],
+    "root": "6e304f70aacd9c4e4e963b8d444d609e118bf505c9a65f13e493cff0f110c436",
+    "tree_hash": "08c91f6e3151e0fc4e3f13d232bbd36a7c065e852d398b1cdbe6ffb9a39ee86f"
+   },
+   "leaf_commitments": {
+    "0": "8c197157b76ce721aaf9ecd535536ee008e6b1e2fc909dd72373b3975d21ec2f",
+    "1": "68d8b2e7abb8da5d4be79c9f6733c5c06d925ae7ad31cc343ea21eb3ea2ddb43",
+    "2": "3ccbc022c76baa631f8a6581fcd9770bf46902a0724a76b2c345df78c2103848",
+    "3": "f0b8a937a4a7f871e41393b21a32f6728b713e8128175b5c1c9d78e9c2768d0a"
+   },
+   "secret": "34da0ab62715451d4a4b2a867aa12b5ae67c90b216cc3ddd274b2173388aa804",
+   "seed": "7665632f7673732f6e6573746564",
+   "shares": {
+    "0": [
+     "5f4fe9863b5ecff3a971232732eb77fd8a2d843ced3b4309474541485a0bbe07",
+     "221a8851b378c79a1b0bced4263212dfaf24fe41ba003c6475fcf6c09b90d60b"
+    ],
+    "1": [
+     "8ac4c7574fa759ca09981cc8e934c4a02fde77c6c3ab4835663f611d7c8cd30a",
+     "e64ad859b59aeedb1b123bc7549fb41ecb683702644dd42f1e0a0e25806c3b08"
+    ],
+    "2": [
+     "27527a56a627d591276965883ba4e64ebf8be0029f91741f087ddacca526b30d",
+     "466810287be4f8b9ec72dcdc7d9d3b3b41456565d1b7b32249d7e90a355c0b0c"
+    ],
+    "3": [
+     "2df6f3990ad752ae2eeaa8e71dadc22e989a30532757ab61e8ae932613c3bd06",
+     "2ee7e8064572511abee157d7027607d7eda9054992bbc3acc5bff3b8b203a508"
+    ]
+   }
+  },
+  "repeated": {
+   "blinding": "9a17a5201b2ef0157e0fe205bf0a6e2049ab1159e3f74bf9024adeea2040d504",
+   "commitment_digest": "fe9f048edef31bd17b0c79292d51bea96a291d898dc040f97db0a02554c1b709",
+   "commitment_tree": {
+    "nodes": [
+     {
+      "path": [],
+      "points": [
+       "66449b7d369ffefd0bbf309129a36ae8b82e28d2084ce0a7cbb48ac7cd27ff12"
+      ]
+     }
+    ],
+    "root": "f8c1de54a9858c408d989e428bb32392bde9f6b6161023bf9df9f1901f707221",
+    "tree_hash": "f63c83ff33717b91be52b24d482b93121528f70b37988ce5c3ed0ee56384962a"
+   },
+   "leaf_commitments": {
+    "0": "a85cc7ee6a03b7c39cb784a891e4ca15e34f1e97fa4e3156b67c0d1140de1164",
+    "1": "c8421006796fc00897c1860936c7aef3eac5129ffb78e26640f5e195ffc6ef52",
+    "2": "d8a35916e512acb77cccb1da0d88160ddfd9a46c4fe012c85ddb04ec9e0a6223"
+   },
+   "secret": "bd90d2c670e9048819dc7cdef81c2e456379cb5b98be6a2c7f4818c6f2ce720f",
+   "seed": "7665632f7673732f7265706561746564",
+   "shares": {
+    "0": [
+     "dc199286cebb8ea091735b6274a39719d973df4596b8f823076fd588387a480a",
+     "617f966d62514a560442a6722fcc628f6e39fe99b0b0ce490f56db7bf7e96e03"
+    ],
+    "1": [
+     "fba251462c8e18b9090b3ae6ef2901ee4e6ef32f94b2861b8f95924b7e251e05",
+     "28e787baa974a4968a746adf9f8d57fe93c7eada7d69519a1b62d80cce930802"
+    ],
+    "2": [
+     "07000763a4c3b429583f100d4aaa49d7c468071a92ac141317bc4f0ec4d0f30f",
+     "ef4e7907f197fed610a72e4c104f4c6db955d71b4b22d4ea276ed59da43da200"
+    ]
+   }
+  },
+  "shared": {
+   "blinding": "25374148e9d7047f26f36e6e0490bbfb42afdad349bdd905a89f00950385fa0a",
+   "commitment_digest": "b0b70c7a86e8a5a145cc08739646a9b553f3e235c5c278429572e1fac73879bb",
+   "commitment_tree": {
+    "nodes": [
+     {
+      "path": [
+       0
+      ],
+      "points": [
+       "0e800862e08c5a3b4bec7f58ef3a8f4b1f9245fe09ab6690734894ec87ec0c2a"
+      ]
+     },
+     {
+      "path": [
+       1
+      ],
+      "points": [
+       "2ae35c0b648112bbae6da413846405cba12374376c16901b0056118378e22274"
+      ]
+     }
+    ],
+    "root": "e86d7e08c21eb38219afa37391a270d05b0e499cd0deca46d3971ef13adac578",
+    "tree_hash": "e516ab1227011b37b0101fce66b7e84422ef41b990216cd9623d6b2c5af6850c"
+   },
+   "leaf_commitments": {
+    "0": "eec69c1cf6a1479eda59b796c02256289cc1c08b0e4137f1f680158678aeaa78",
+    "1": "1640e443e7473717ade3c287ebc79e6b1b58184d35d613886ec53388e675cf56",
+    "2": "e4443b441e47c7a09cbdacc3d007d0d86dcd44005c5f299dd68d0a35f5b2af7a",
+    "3": "d094ff581a53ba9be6bdb15b0d2c27908adf728a4eb822bc64b1f38188bc9e10"
+   },
+   "secret": "3ac9c2bdfa6812d94d86d9363db60495479d7987fa806f4a171b77dd04353802",
+   "seed": "7665632f7673732f736861726564",
+   "shares": {
+    "0": [
+     "02adb53037d3be807cc84e49d60a99b7654474b1296b2bcc3ec2275ca4cb910b",
+     "5592847a15d8e00009bd2b632e5136e6da4afe1a86e4711195a5f2612b4d5206"
+    ],
+    "1": [
+     "ddbcb24659da58d0d46dccb890654ec583eb6edb5855e74d6669d8da4362eb04",
+     "85edc7ac41d8bc82eb86e8575812b1d072e62162c20b0a1d82abe42e5315aa01"
+    ],
+    "2": [
+     "b9795a52a417d24e7ba2a3f4992a30f6970dd06d8b722f79b55cf4efbc68770e",
+     "7f2cc45673732df148d4ee167ee97878877e4678f701f9510d4d687ac583760c"
+    ],
+    "3": [
+     "4b56fc8933637f6cd221760f18a57c42e87d26541c64efa7539e7102759cb60a",
+     "d9214765fd0e56636bb56ebff74236f5cb4db21ca546189e72facf5f8782f20d"
+    ]
+   }
+  }
+ }
+}

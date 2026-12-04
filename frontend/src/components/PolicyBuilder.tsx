@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactElement } from "react";
 import {
   canReconstruct,
   minimumApprovals,
@@ -76,7 +76,7 @@ export function PolicyBuilder({ trustees, tree, onChange }: Props) {
     if (next) onChange(next);
   };
 
-  function renderNode(node: PolicyNode, path: Path): JSX.Element {
+  function renderNode(node: PolicyNode, path: Path): ReactElement {
     if (node.type === "LEAF") {
       return (
         <div className="pb-leaf" key={path.join(".")}>

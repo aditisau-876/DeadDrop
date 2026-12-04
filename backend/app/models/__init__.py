@@ -1,4 +1,5 @@
 from app.models.asset import ProtectedAsset
+from app.models.auth_session import AuthSession
 from app.models.audit_log import AuditLog
 from app.models.policy import Policy
 from app.models.recovery import (
@@ -20,6 +21,7 @@ from app.models.share_rotation_attempt import ShareRotationAttempt
 
 __all__ = [
     "ProtectedAsset",
+    "AuthSession",
     "AuditLog",
     "Policy",
     "RecoveryRequest",
