@@ -44,7 +44,11 @@ def record_request(
             claims = decode_access_token(token)
             actor = db.get(User, claims.get("sub"))
 
-            if actor is not None and actor.is_active:
+            if (
+                actor is not None
+                and actor.is_active
+                and actor.token_version == claims.get("tv")
+            ):
                 actor_user_id = actor.id
 
         except Exception:

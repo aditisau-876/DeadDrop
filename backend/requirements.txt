@@ -40,15 +40,16 @@ packaging==26.3
 parsimonious==0.10.0
 pluggy==1.6.0
 propcache==0.5.2
-psycopg==3.3.5
 psycopg-binary==3.3.5
+psycopg==3.3.5
 py-ecc==8.0.0
 pycparser==3.0
 pycryptodome==3.23.0
-pydantic==2.13.5
 pydantic-settings==2.15.0
+pydantic==2.13.5
 pydantic_core==2.46.5
 Pygments==2.21.0
+PyJWT==2.15.1
 pytest==9.1.1
 python-dotenv==1.2.3
 pyunormalize==17.0.0
@@ -69,4 +70,3 @@ watchfiles==1.2.0
 web3==8.0.0
 websockets==17.1
 yarl==1.24.5
-
