@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { DeadDropLogo } from "../components/DeadDropLogo";
 
 export function Login() {
   const { login } = useAuth();
@@ -31,7 +32,7 @@ export function Login() {
     <main className="auth-screen">
       <section className="auth-panel">
         <div className="auth-kicker">DEADDROP / SECURE ACCESS</div>
-        <div className="auth-symbol">D<span>.</span></div>
+        <DeadDropLogo size="large" showWordmark caption="SECURE RECOVERY PROTOCOL" className="auth-brand" />
         <p className="auth-overline">IDENTITY VERIFICATION</p>
         <h1>Welcome<br />back.</h1>
         <p className="auth-description">Sign in to access your protected assets and recovery console.</p>

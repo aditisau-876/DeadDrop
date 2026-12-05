@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { DeadDropLogo } from "../components/DeadDropLogo";
 
 export function Register() {
   const { register } = useAuth();
@@ -33,7 +34,7 @@ export function Register() {
     <main className="auth-screen auth-screen-register">
       <section className="auth-panel">
         <div className="auth-kicker">DEADDROP / CREATE IDENTITY</div>
-        <div className="auth-symbol">D<span>.</span></div>
+        <DeadDropLogo size="large" showWordmark caption="SECURE RECOVERY PROTOCOL" className="auth-brand" />
         <p className="auth-overline">OWNER REGISTRATION</p>
         <h1>Establish<br />your access.</h1>
         <p className="auth-description">Create an owner account to begin protecting and managing recovery policies.</p>

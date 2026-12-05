@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { DeadDropLogo } from "./DeadDropLogo";
 
 const ownerLinks = [
   { to: "/dashboard", label: "Dashboard" },
@@ -29,31 +30,6 @@ const adminLinks = [
 
 const DEAD_DROP_CHAIN_ID = "0x7a69"; // 31337
 const DEAD_DROP_CHAIN_NUMBER = 31337;
-
-function DeadDropMark() {
-  return (
-    <svg
-      className="console-mark"
-      viewBox="0 0 46 46"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
-      <polyline points="18,7 23,13 28,7" stroke="currentColor" strokeWidth="3" />
-      <polyline points="18,39 23,33 28,39" stroke="currentColor" strokeWidth="3" />
-      <polyline points="7,18 13,23 7,28" stroke="currentColor" strokeWidth="3" />
-      <polyline points="39,18 33,23 39,28" stroke="currentColor" strokeWidth="3" />
-      <rect
-        x="18.5"
-        y="18.5"
-        width="9"
-        height="9"
-        stroke="currentColor"
-        strokeWidth="3"
-      />
-    </svg>
-  );
-}
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof Error) {
@@ -221,21 +197,13 @@ export function Shell() {
 
   return (
     <div className="console-shell">
-      <div className="console-notice" role="note">
-        <span><b>Development build</b> · research software, not independently audited</span>
-        <span>Chain {DEAD_DROP_CHAIN_NUMBER} · never use real keys or real secrets</span>
-      </div>
       <header className="console-header">
         <NavLink
           className="console-brand"
           to="/dashboard"
           aria-label="DeadDrop dashboard"
         >
-          <DeadDropMark />
-          <span className="console-wordwrap">
-            <span className="console-word">DeadDrop</span>
-            <span className="console-brand-caption">RECOVERY PROTOCOL</span>
-          </span>
+          <DeadDropLogo showWordmark caption="RECOVERY PROTOCOL" />
         </NavLink>
 
         <nav className="console-nav" aria-label="Console navigation">
