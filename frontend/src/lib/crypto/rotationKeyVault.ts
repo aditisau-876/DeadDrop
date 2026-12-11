@@ -4,11 +4,15 @@
  * Keys are intentionally NOT written to localStorage, sessionStorage,
  * IndexedDB, or the backend. Reloading the page clears this vault.
  */
+/** How this asset's shares are encoded; rotation must PRESERVE it (never silently convert). */
+export type ShareFormat = "flat" | "tree";
+
 export interface RecoveredKeyEntry {
   policyId: string;
   assetId: string;
   epoch: number;
   key: Uint8Array;
+  shareFormat: ShareFormat;
 }
 
 const recoveredKeys = new Map<
@@ -21,7 +25,11 @@ export function storeRecoveredAssetKey(
   assetId: string,
   epoch: number,
   key: Uint8Array,
+  shareFormat: ShareFormat,
 ): void {
+  if (shareFormat !== "flat" && shareFormat !== "tree") {
+    throw new Error("A recovered asset key must be cached with its share format.");
+  }
   if (!policyId.trim() || !assetId.trim()) {
     throw new Error("Policy ID and asset ID are required to cache a recovered key.");
   }
@@ -46,7 +54,16 @@ export function storeRecoveredAssetKey(
     assetId,
     epoch,
     key: new Uint8Array(key),
+    shareFormat,
   });
+}
+
+export function getRecoveredAssetFormats(policyId: string): Map<string, ShareFormat> {
+  const result = new Map<string, ShareFormat>();
+  for (const entry of recoveredKeys.get(policyId)?.values() ?? []) {
+    result.set(entry.assetId, entry.shareFormat);
+  }
+  return result;
 }
 
 export function getRecoveredAssetEntries(

@@ -161,6 +161,48 @@ DEADDROP_ABI = [
     },
     {
         "type": "function",
+        "name": "requestRecovery",
+        "stateMutability": "nonpayable",
+        "inputs": [
+            {"name": "recoveryId", "type": "string"},
+            {"name": "policyId", "type": "string"},
+            {"name": "incidentHash", "type": "bytes32"},
+            {"name": "expiresAt", "type": "uint64"},
+        ],
+        "outputs": [],
+    },
+    {
+        "type": "function",
+        "name": "submitApproval",
+        "stateMutability": "nonpayable",
+        "inputs": [
+            {"name": "recoveryId", "type": "string"},
+            {"name": "policyId", "type": "string"},
+            {"name": "trusteeId", "type": "string"},
+            {"name": "incidentHash", "type": "string"},
+            {"name": "signature", "type": "bytes"},
+        ],
+        "outputs": [],
+    },
+    {
+        "type": "function",
+        "name": "executeRecovery",
+        "stateMutability": "nonpayable",
+        "inputs": [
+            {"name": "recoveryId", "type": "string"},
+            {"name": "artifactHash", "type": "bytes32"},
+        ],
+        "outputs": [],
+    },
+    {
+        "type": "function",
+        "name": "cancelRecovery",
+        "stateMutability": "nonpayable",
+        "inputs": [{"name": "recoveryId", "type": "string"}],
+        "outputs": [],
+    },
+    {
+        "type": "function",
         "name": "isPolicySatisfied",
         "stateMutability": "view",
         "inputs": [{"name": "recoveryId", "type": "string"}],
@@ -460,6 +502,10 @@ class BlockchainClient:
                 wallet,
             ).call()
         )
+
+    def get_contract_owner(self) -> str:
+        """Address of the DeadDrop contract owner (read from chain, never from the client)."""
+        return str(self._require_contract().functions.owner().call())
 
     def is_policy_satisfied(self, recovery_id: str) -> bool:
         """Ask the contract whether the recorded approvals satisfy the policy.

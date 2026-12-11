@@ -1,0 +1,52 @@
+{
+ "format": "flat",
+ "plaintext": "legacy asset: must remain recoverable",
+ "policy_id": "fixture-policy",
+ "epoch": 3,
+ "trustees": [
+  {
+   "id": "a",
+   "name": "a",
+   "public_key": "5hfy+fpvQhvkLVtU3nyP8h/ivRGWmSnaCVyAl17v5Cs=",
+   "private_key": "cMPceLVm4ePXfKe/zGJODDD1PlEanJIwrAoGCxKEU2c="
+  },
+  {
+   "id": "b",
+   "name": "b",
+   "public_key": "IygjyYESy4k6WVrDAZDkztKhlpfgqutDnRjo2JL1KH4=",
+   "private_key": "iJZwfuzCU36Dv+MLB79ix128lA2Z3pcrx1Iue08q+GE="
+  },
+  {
+   "id": "c",
+   "name": "c",
+   "public_key": "+zOBw5l3Vj9jN7nOY+tuMTv5VUPL2aXGw0wUV/ncDD4=",
+   "private_key": "qJipWYuaq8deGe9+czuz4zjSPhVpaDfUHVFhHLHvAUs="
+  }
+ ],
+ "bundle": {
+  "ciphertext": "G90jXvH+FMNYA1ObWKpep1HCEotCpOj3SRqazFSyqY4AxsJ2XLiVFyco+VSLIZi3d0wA6Yw=",
+  "nonce": "Xv86YeOt9eZehuHW",
+  "aad": "ZGVhZGRyb3A6YXNzZXQ6Zml4dHVyZS1wb2xpY3k6Mw==",
+  "threshold": 2,
+  "shares": [
+   {
+    "trustee_id": "a",
+    "encrypted_share": "eyJ2ZXJzaW9uIjoxLCJhbGdvcml0aG0iOiJYMjU1MTktSEtERi1TSEEyNTYtQUVTLTI1Ni1HQ00iLCJlcGhlbWVyYWxfcHVibGljX2tleSI6Im5pSC9iZ2xESktPdHNUaVArM2NPRnhkd2lJUTFWNGNmakNQeTZVSHVpWGM9Iiwibm9uY2UiOiJLNVlhanlXTGltai94NHhJIiwiY2lwaGVydGV4dCI6IitzQmdveVFtd2E3WFRoUFRwbkJGd1pKVC9seis3TFZTTTl0aTBLcnlJUXRsTGRaVVdxR2RSa2RPREtCTFpOd1UyRUtSR2pDbWE0eEJTWDFWWUNuczJtbnp1a0tQMS9NTzIwLzB1RkpmSWJQclQrMGc2M2FzaW9PaXdFMTBkN25qWENVSjM5WU5vUT09IiwicG9saWN5X2lkIjoiZml4dHVyZS1wb2xpY3kiLCJ0cnVzdGVlX2lkIjoiYSIsImVwb2NoIjozfQ==",
+    "commitment": "5f8a4636386f782234eae8050ac9cb09516fb7b1ec8f63cb0cf43aa74dc17ed4",
+    "epoch": 3
+   },
+   {
+    "trustee_id": "b",
+    "encrypted_share": "eyJ2ZXJzaW9uIjoxLCJhbGdvcml0aG0iOiJYMjU1MTktSEtERi1TSEEyNTYtQUVTLTI1Ni1HQ00iLCJlcGhlbWVyYWxfcHVibGljX2tleSI6IkVhcTM3NTRNOXpvTXlEcDUyM1c2RHNPbEJzNVZDTXNKRk00YXU4c1ZmbHM9Iiwibm9uY2UiOiJRRThaK0E2bTJScVFyRFdXIiwiY2lwaGVydGV4dCI6IitZTG5BSkx2QXNSZWwxSWdvZUVhbGdSb3cxRVozYTMzL0RYV0R4S3I4ZjNjMWxTVmlnVnp3amJjNlVkOFdIQUFUWVN5cDdlNnVxN2tveDY0Q2dLak9EZ0ttZFZ0c3ZtbmtKbkdnd1Z3UUt3MHl6WTRHUHF4RE1TVnB1VjdHNTRybVRHR3RUdjkydz09IiwicG9saWN5X2lkIjoiZml4dHVyZS1wb2xpY3kiLCJ0cnVzdGVlX2lkIjoiYiIsImVwb2NoIjozfQ==",
+    "commitment": "6f2b42d492ad1ca91e390edea7ba3b7c23ab2349ebcebcb23c201ee543f97d98",
+    "epoch": 3
+   },
+   {
+    "trustee_id": "c",
+    "encrypted_share": "eyJ2ZXJzaW9uIjoxLCJhbGdvcml0aG0iOiJYMjU1MTktSEtERi1TSEEyNTYtQUVTLTI1Ni1HQ00iLCJlcGhlbWVyYWxfcHVibGljX2tleSI6IjVZaE5NVEYxQk9FOXhFaG9helB0cVVOSWtaY0lJTUZFNnFSTTUxTHJ1WFU9Iiwibm9uY2UiOiJHRjBqSlpNZ0ZFUjdOTG1pIiwiY2lwaGVydGV4dCI6ImsvcU1FSUtrUldWMlE1ZXpmbXg1RkFjVkZGNGszRWNGaGQwVGJiY1oxb1ZBVmR3RmtFQ1dENTB0bEdsa3dRWllxUDdzMGhaek9IeEpUU3YxR0J2K0UzRHJFTjBBR2hCdVE5SExBZVdndmJ2eFJOL0Z3eWxXL3hFZWZWV1E5N0FPM1hUN2k1UzlsZz09IiwicG9saWN5X2lkIjoiZml4dHVyZS1wb2xpY3kiLCJ0cnVzdGVlX2lkIjoiYyIsImVwb2NoIjozfQ==",
+    "commitment": "578ee2bbc5217a8dfed7a000b8c9a6431ab0b45fdca879292bfcc477c451065e",
+    "epoch": 3
+   }
+  ]
+ }
+}

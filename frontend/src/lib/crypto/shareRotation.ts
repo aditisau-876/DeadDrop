@@ -3,7 +3,7 @@ import {
   splitSecretByPolicy,
   validateTree,
   type PolicyNode,
-} from "./policySharing";
+} from "./policySharing.js";
 
 const SHARE_ALGORITHM = "X25519-HKDF-SHA256-AES-256-GCM";
 const encoder = new TextEncoder();
@@ -431,6 +431,8 @@ export async function createPolicyRotationRequest(input: {
     assetId: string;
     aesKeyBytes: Uint8Array;
     threshold: number;
+    /** The format the asset's CURRENT shares use. Rotation never converts between formats. */
+    shareFormat: "flat" | "tree";
   }>;
   policyId: string;
   trustees: RotationTrustee[];
@@ -461,6 +463,14 @@ export async function createPolicyRotationRequest(input: {
 
   const newEpoch = input.expectedEpoch + 1;
 
+  for (const asset of input.assets) {
+    if (asset.shareFormat === "tree" && !input.policyTree) {
+      throw new Error(
+        "A policy-bound asset cannot be rotated without its policy tree.",
+      );
+    }
+  }
+
   const rotatedAssets = await Promise.all(
     input.assets.map((asset) =>
       createRotatedAssetShares({
@@ -470,7 +480,8 @@ export async function createPolicyRotationRequest(input: {
         newEpoch,
         threshold: asset.threshold,
         trustees: input.trustees,
-        policyTree: input.policyTree ?? null,
+        // flat assets stay flat, policy-bound assets stay policy-bound
+        policyTree: asset.shareFormat === "tree" ? (input.policyTree ?? null) : null,
       }),
     ),
   );

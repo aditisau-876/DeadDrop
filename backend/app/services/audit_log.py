@@ -80,6 +80,38 @@ def record_request(
     db.commit()
 
 
+def record_domain_event(
+    db: Session,
+    *,
+    actor_user_id: str | None,
+    action: str,
+    route: str,
+    status_code: int = 200,
+) -> None:
+    """Explicit security-relevant event (e.g. a trustee initiating recovery).
+
+    The generic request audit records *that* a POST happened; this records *what it meant*.
+    Never put secrets or request bodies in ``action`` or ``route``.
+    """
+    try:
+        db.add(
+            AuditLog(
+                id=uuid4().hex,
+                actor_user_id=actor_user_id,
+                action=action[:20],
+                route=route,
+                status_code=status_code,
+                ip_address=None,
+                user_agent=None,
+                request_id=uuid4().hex,
+            )
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("Failed to persist a domain audit event.")
+
+
 def record_request_safely(
     db: Session,
     request: Request,

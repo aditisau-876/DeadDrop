@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test:crypto": "tsc -p tsconfig.crypto-test.json && node --test .test-out/tests/crypto-v2/v2.test.js"
+    "test:crypto": "tsc -p tsconfig.crypto-test.json && node --test .test-out/tests/crypto-v2/v2.test.js .test-out/tests/crypto-v1/receipt.test.js .test-out/tests/crypto-v1/v1.test.js .test-out/tests/crypto-v1/fixtures.test.js .test-out/tests/crypto-v1/rotation.test.js",
+    "test:v1": "tsc -p tsconfig.crypto-test.json && node --test .test-out/tests/crypto-v1/receipt.test.js .test-out/tests/crypto-v1/v1.test.js .test-out/tests/crypto-v1/fixtures.test.js .test-out/tests/crypto-v1/rotation.test.js"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.0.0",

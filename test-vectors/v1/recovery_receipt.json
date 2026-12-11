@@ -1,0 +1,77 @@
+{
+ "cases": [
+  {
+   "asset_id": "asset-1",
+   "chain_id": 31337,
+   "contract_address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+   "epoch": 1,
+   "policy_id": "policy-1",
+   "receipt": "0x6e77a427724696d232b1356dc7d590edc961105638474bc6eb7dec1ec415bcf4",
+   "recovery_id": "rec-1"
+  },
+  {
+   "asset_id": "asset-1",
+   "chain_id": 31337,
+   "contract_address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+   "epoch": 1,
+   "policy_id": "policy-1",
+   "receipt": "0x9cb9f2ad5ff9621aad52bb6f3acb5755f53d6390db0c045fd47e520b7b9d9546",
+   "recovery_id": "rec-2"
+  },
+  {
+   "asset_id": "asset-2",
+   "chain_id": 31337,
+   "contract_address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+   "epoch": 1,
+   "policy_id": "policy-1",
+   "receipt": "0x7621df28600e1a7b5c99c08e7626dac0c4a42996a6beead8ddc20f0023a249aa",
+   "recovery_id": "rec-1"
+  },
+  {
+   "asset_id": "asset-1",
+   "chain_id": 31337,
+   "contract_address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+   "epoch": 1,
+   "policy_id": "policy-2",
+   "receipt": "0x9f73ab6a7140bc674aeabe393107bb0105310f1a2924cc38bb7e44b2bb10db6a",
+   "recovery_id": "rec-1"
+  },
+  {
+   "asset_id": "asset-1",
+   "chain_id": 31337,
+   "contract_address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+   "epoch": 2,
+   "policy_id": "policy-1",
+   "receipt": "0x91b52d7bc44160c26a42df7b431776574dbd247a56e730cabe5c3f12632fa834",
+   "recovery_id": "rec-1"
+  },
+  {
+   "asset_id": "asset-1",
+   "chain_id": 1,
+   "contract_address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+   "epoch": 1,
+   "policy_id": "policy-1",
+   "receipt": "0xdeacf0c42e3fbcf69261040b8c4643c0353da9ab49102753d665ea7ff53ecd20",
+   "recovery_id": "rec-1"
+  },
+  {
+   "asset_id": "asset-1",
+   "chain_id": 31337,
+   "contract_address": "0x0000000000000000000000000000000000000001",
+   "epoch": 1,
+   "policy_id": "policy-1",
+   "receipt": "0xf639c835f89f95085860494a66c077a347b414eded7c846be23fae848107ffa4",
+   "recovery_id": "rec-1"
+  },
+  {
+   "asset_id": "asset-1",
+   "chain_id": 31337,
+   "contract_address": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+   "epoch": 1,
+   "policy_id": "policy-1",
+   "receipt": "0x6e77a427724696d232b1356dc7d590edc961105638474bc6eb7dec1ec415bcf4",
+   "recovery_id": "rec-1"
+  }
+ ],
+ "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+}

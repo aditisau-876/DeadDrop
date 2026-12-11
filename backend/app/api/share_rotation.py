@@ -8,6 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
+from app.services import chain_checks
+from app.services.chain_checks import ChainCheckError
 from app.core.security import (
     generate_identifier,
     require_roles,
@@ -280,6 +283,19 @@ def _finalize_saved_rotation(
     transaction = blockchain.web3.eth.get_transaction(
         normalized_hash
     )
+
+    # Chain id and sender: rotatePolicyAssetCommitments is owner-only on-chain, and the backend
+    # must not accept a transaction that merely happens to contain matching arguments.
+    try:
+        chain_checks.require_chain_id(
+            transaction.get("chainId"), settings.blockchain_chain_id
+        )
+        chain_checks.check_owner_sender(
+            tx_from=transaction["from"],
+            contract_owner=blockchain.get_contract_owner(),
+        )
+    except ChainCheckError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     decoded_function, args = (
         blockchain.contract.decode_function_input(

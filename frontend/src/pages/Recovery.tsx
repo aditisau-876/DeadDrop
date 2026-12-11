@@ -21,6 +21,7 @@ import {
   type ShareReleaseChallenge,
 } from "../lib/crypto/shareRelease";
 import { storeRecoveredAssetKey } from "../lib/crypto/rotationKeyVault";
+import { computeRecoveryReceipt } from "../lib/crypto/recoveryReceipt";
 import {
   canReconstruct,
   isTreeShare,
@@ -106,7 +107,16 @@ interface RecoveryVerification {
 const recoveryContractAbi = [
   "function requestRecovery(string recoveryId,string policyId,bytes32 incidentHash,uint64 expiresAt)",
   "function executeRecovery(string recoveryId,bytes32 artifactHash)",
+  "function cancelRecovery(string recoveryId)",
 ];
+
+interface CancellationPayload {
+  recovery_id: string;
+  registered_on_chain: boolean;
+  onchain_state: string | null;
+  chain_id: number;
+  contract_address: string;
+}
 
 export function Recovery() {
   const [policies, setPolicies] = useState<PolicyOption[]>([]);
@@ -131,6 +141,7 @@ export function Recovery() {
   const [creatingRecovery, setCreatingRecovery] = useState(false);
   const [reconstructing, setReconstructing] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
   const [recoveredContent, setRecoveredContent] = useState("");
   const [error, setError] = useState("");
@@ -439,6 +450,71 @@ export function Recovery() {
       );
     } finally {
       setCreatingRecovery(false);
+    }
+  }
+
+  /**
+   * Cancellation is complete only when the on-chain transaction is mined AND the backend has
+   * independently verified it and the resulting contract state. A recovery that exists on-chain
+   * is never cancelled by a database-only update.
+   */
+  async function handleCancelRecovery() {
+    setError("");
+    setSuccess("");
+
+    const id = recoveryId.trim();
+    if (!id) {
+      setError("Enter the recovery ID first.");
+      return;
+    }
+    if (!window.confirm("Cancel this recovery? This is recorded on-chain and cannot be undone.")) {
+      return;
+    }
+
+    setCancelling(true);
+
+    try {
+      const payload = await apiRequest<CancellationPayload>(
+        `/api/blockchain/registration/recoveries/${encodeURIComponent(id)}/cancel`,
+      );
+
+      let transactionHash: string | undefined;
+
+      if (payload.registered_on_chain && payload.onchain_state === "REQUESTED") {
+        if (!window.ethereum) {
+          throw new Error("MetaMask was not detected, so the on-chain cancellation cannot be submitted.");
+        }
+        const provider = new BrowserProvider(window.ethereum);
+        const network = await provider.getNetwork();
+        if (Number(network.chainId) !== payload.chain_id) {
+          throw new Error(`Switch MetaMask to chain ID ${payload.chain_id}.`);
+        }
+        const contract = new Contract(payload.contract_address, recoveryContractAbi, await provider.getSigner());
+        const tx = await contract.cancelRecovery(payload.recovery_id);
+        const receipt = await tx.wait();
+        if (!receipt || receipt.status !== 1) {
+          throw new Error("The on-chain cancellation transaction failed. Nothing was cancelled.");
+        }
+        transactionHash = tx.hash;
+      }
+
+      await apiRequest(`/api/recovery/${encodeURIComponent(id)}/cancel`, {
+        method: "POST",
+        body: JSON.stringify({
+          reason: "Cancelled by the requester.",
+          ...(transactionHash ? { transaction_hash: transactionHash } : {}),
+        }),
+      });
+
+      setSuccess(
+        transactionHash
+          ? `Recovery cancelled. The backend verified the on-chain cancellation. Transaction: ${transactionHash}`
+          : "Recovery cancelled (it was never registered on-chain, or the chain already shows it cancelled).",
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to cancel the recovery.");
+    } finally {
+      setCancelling(false);
     }
   }
 
@@ -851,6 +927,7 @@ export function Recovery() {
         encryptedPayload.id,
         encryptedPayload.epoch,
         aesKey,
+        policyBound ? "tree" : "flat",
       );
 
       setRecoveredContent(plaintext);
@@ -893,7 +970,17 @@ export function Recovery() {
         signer,
       );
 
-      const artifactHash = keccak256(plaintextBytes);
+      // Opaque key-confirmation receipt. The plaintext is NEVER hashed or published:
+      // a hash of a guessable secret would let anyone test guesses offline.
+      // This is client-reported evidence, not proof of decryption.
+      const artifactHash = await computeRecoveryReceipt(aesKey, {
+        recoveryId: recoveryId.trim(),
+        assetId: encryptedPayload.id,
+        policyId: encryptedPayload.policy_id,
+        epoch: encryptedPayload.epoch,
+        chainId: execution.chain_id,
+        contractAddress: execution.contract_address,
+      });
 
       const tx = await contract.executeRecovery(
         recoveryId.trim(),
@@ -929,7 +1016,7 @@ export function Recovery() {
       }
 
       setSuccess(
-        `Asset reconstructed and decrypted locally. On-chain recovery execution verified. Transaction: ${tx.hash}`,
+        `Asset reconstructed and decrypted locally. On-chain execution verified; the recorded receipt is a client-reported key-confirmation value, not proof of decryption. Transaction: ${tx.hash}`,
       );
     } catch (err) {
       setError(
@@ -1069,6 +1156,15 @@ export function Recovery() {
             {creatingRecovery
               ? "REGISTERING…"
               : "RETRY ON-CHAIN REGISTRATION"}
+          </button>
+
+          <button
+            type="button"
+            className="danger"
+            disabled={cancelling || !recoveryId.trim()}
+            onClick={() => void handleCancelRecovery()}
+          >
+            {cancelling ? "CANCELLING…" : "CANCEL THIS RECOVERY"}
           </button>
 
           <label>

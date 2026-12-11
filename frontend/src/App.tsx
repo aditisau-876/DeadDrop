@@ -13,6 +13,7 @@ import { Recovery } from "./pages/Recovery";
 import { ShareRotation } from "./pages/ShareRotation";
 import { Register } from "./pages/Register";
 import { TrusteeApprovals } from "./pages/TrusteeApprovals";
+import { TrusteeRecovery } from "./pages/TrusteeRecovery";
 
 export default function App() {
   return (
@@ -39,6 +40,7 @@ export default function App() {
 
             <Route element={<ProtectedRoute allowedRoles={["trustee"]} />}>
               <Route path="/trustee-approvals" element={<TrusteeApprovals />} />
+              <Route path="/trustee-recovery" element={<TrusteeRecovery />} />
             </Route>
 
             <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>

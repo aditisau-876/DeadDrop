@@ -10,6 +10,9 @@ from web3.exceptions import Web3Exception
 
 from app.api.blockchain import blockchain, require_blockchain
 from app.blockchain.client import Web3
+from app.core.config import settings
+from app.services import chain_checks
+from app.services.chain_checks import ChainCheckError
 from app.core.security import ensure_owner_or_admin, require_roles
 from app.db.database import get_db
 from app.models.policy import Policy
@@ -424,6 +427,13 @@ def close_confirmed_reverted_rotation(
         transaction = blockchain.web3.eth.get_transaction(
             normalized_hash
         )
+
+        try:
+            chain_checks.require_chain_id(
+                transaction.get("chainId"), settings.blockchain_chain_id
+            )
+        except ChainCheckError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
 
         configured_owner = (
             blockchain.contract.functions.owner().call()

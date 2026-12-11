@@ -4,7 +4,7 @@ import {
   splitSecretByPolicy,
   validateTree,
   type PolicyNode,
-} from "./policySharing";
+} from "./policySharing.js";
 
 export interface EncryptedSharePackage {
   encrypted_share: string;
