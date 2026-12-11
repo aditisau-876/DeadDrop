@@ -1,0 +1,41 @@
+{
+ "note": "Created by backend/app/crypto/policy_sharing.py (Python). TypeScript must reconstruct the secret.",
+ "secret_hex": "6465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f80818283",
+ "shares": {
+  "a": "{\"scheme\":\"deaddrop-tree-v1\",\"trustee_id\":\"a\",\"tree\":\"8c6d390e05bcbc1837c9dbfa4bdd2db17a4e1f4b722705c9c420089fdf2ec051\",\"y\":\"3+SF+ByssKrllc3gsCoeyjI1u2dnhFR2cT2aEDPqo/g=\"}",
+  "b": "{\"scheme\":\"deaddrop-tree-v1\",\"trustee_id\":\"b\",\"tree\":\"8c6d390e05bcbc1837c9dbfa4bdd2db17a4e1f4b722705c9c420089fdf2ec051\",\"y\":\"CXy7QoD4xfJlhjNq68eqGvj191dGmCZhZv2tof1XwHU=\"}",
+  "c": "{\"scheme\":\"deaddrop-tree-v1\",\"trustee_id\":\"c\",\"tree\":\"8c6d390e05bcbc1837c9dbfa4bdd2db17a4e1f4b722705c9c420089fdf2ec051\",\"y\":\"pDtfjFSbISE8ePekg8AEmICsjLM87vKJqmRkFtkkIiE=\"}",
+  "d": "{\"scheme\":\"deaddrop-tree-v1\",\"trustee_id\":\"d\",\"tree\":\"8c6d390e05bcbc1837c9dbfa4bdd2db17a4e1f4b722705c9c420089fdf2ec051\",\"y\":\"/9kUqhCW/P/MR0fijQievofcmeTwTHGEy09KrTLQ2dw=\"}"
+ },
+ "tree": {
+  "children": [
+   {
+    "children": [
+     {
+      "trustee_id": "a",
+      "type": "LEAF"
+     },
+     {
+      "trustee_id": "b",
+      "type": "LEAF"
+     }
+    ],
+    "type": "AND"
+   },
+   {
+    "children": [
+     {
+      "trustee_id": "c",
+      "type": "LEAF"
+     },
+     {
+      "trustee_id": "d",
+      "type": "LEAF"
+     }
+    ],
+    "type": "AND"
+   }
+  ],
+  "type": "OR"
+ }
+}

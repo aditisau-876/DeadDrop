@@ -9,6 +9,7 @@ from app.crypto.share_envelope import (
     validate_share_envelope,
 )
 from app.models.asset import ProtectedAsset
+from app.services.access_structure import evaluate as evaluate_policy_tree
 from app.models.policy import Policy
 from app.models.share import EncryptedShare
 from app.models.trustee import Trustee
@@ -126,10 +127,18 @@ def calculate_recovery_readiness(
         assigned_trustees - valid_trustees
     )
 
-    threshold_available = (
-        asset.threshold >= 2
-        and len(valid_trustees) >= asset.threshold
-    )
+    # Authorisation is the evaluation of the whole policy tree over the trustees whose
+    # shares are structurally valid. A flat count (len >= threshold) is wrong for nested
+    # AND/OR/THRESHOLD policies: it can accept an unauthorised combination or reject an
+    # authorised one.
+    threshold_available = False
+    if policy is not None and policy.policy_tree:
+        try:
+            threshold_available = evaluate_policy_tree(
+                policy.policy_tree, set(valid_trustees)
+            )
+        except ValueError:
+            threshold_available = False
 
     policy_current = (
         policy.active
@@ -144,13 +153,13 @@ def calculate_recovery_readiness(
         reason = "Asset shares belong to an outdated policy epoch."
     elif not threshold_available:
         reason = (
-            "Not enough structurally valid encrypted shares "
-            "are available."
+            "The trustees holding structurally valid encrypted shares "
+            "do not satisfy the access policy."
         )
     else:
         reason = (
-            "The required number of structurally valid encrypted "
-            "share packages is available. Actual share decryption "
+            "The trustees holding structurally valid encrypted shares "
+            "satisfy the access policy. Actual share decryption "
             "and reconstruction have not been verified."
         )
 
@@ -163,9 +172,7 @@ def calculate_recovery_readiness(
         "assigned_trustees": len(assigned_trustees),
         "missing_trustees": missing_trustees,
         "invalid_shares": invalid_shares,
-        "commitments_present": (
-            len(valid_trustees) >= asset.threshold
-        ),
+        "commitments_present": threshold_available,
         "cryptographic_proof_verified": False,
         "policy_epoch": policy.epoch,
         "asset_epoch": asset.epoch,

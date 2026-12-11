@@ -17,6 +17,9 @@ class RecoveryCreate(BaseModel):
         max_length=128,
     )
 
+    # Required when a trustee initiates recovery (eligibility is checked per asset).
+    asset_id: str | None = Field(default=None, min_length=1, max_length=64)
+
 
 class RecoveryApproval(BaseModel):
     recovery_id: str = Field(min_length=1, max_length=64)
@@ -33,6 +36,12 @@ class RecoveryCancel(BaseModel):
     reason: str = Field(
         min_length=1,
         max_length=500,
+    )
+
+    # Mined cancelRecovery transaction. Required whenever the recovery exists on-chain:
+    # a database-only cancellation is never accepted for an on-chain recovery.
+    transaction_hash: str | None = Field(
+        default=None, pattern=r"^0x[0-9a-fA-F]{64}$"
     )
 
 
@@ -57,5 +66,10 @@ class RecoveryResponse(BaseModel):
     cancellation_reason: str | None = None
 
     completed_at: str | None = None
+
+    asset_id: str | None = None
+    requested_by_trustee_id: str | None = None
+    requester_wallet: str | None = None
+    cancel_tx_hash: str | None = None
 
     can_release: bool = False

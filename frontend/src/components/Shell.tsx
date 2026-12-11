@@ -15,6 +15,7 @@ const ownerLinks = [
 const trusteeLinks = [
   { to: "/dashboard", label: "Dashboard" },
   { to: "/trustee-approvals", label: "Approval Inbox" },
+  { to: "/trustee-recovery", label: "Request Recovery" },
   { to: "/recovery", label: "Share Release" },
 ];
 

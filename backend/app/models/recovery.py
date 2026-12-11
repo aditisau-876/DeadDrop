@@ -43,6 +43,19 @@ class RecoveryRequest(Base):
         nullable=False,
     )
 
+    # The asset the recovery targets (optional for owner-initiated policy-level recoveries).
+    asset_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+    # Who initiated the request: always recorded, never inferred later.
+    requested_by_user_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    requested_by_trustee_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Filled only from the verified on-chain requester after requestRecovery is mined.
+    requester_wallet: Mapped[str | None] = mapped_column(String(42), nullable=True)
+    # Client nonce committed into incident_hash together with recovery/asset/policy/version/epoch.
+    incident_nonce: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    # Verified on-chain cancellation transaction.
+    cancel_tx_hash: Mapped[str | None] = mapped_column(String(66), nullable=True)
+
     # PENDING, APPROVED, CANCELLED, EXPIRED, EXECUTED
     status: Mapped[str] = mapped_column(
         String(32),

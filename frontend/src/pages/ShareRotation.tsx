@@ -225,6 +225,10 @@ export function ShareRotation() {
       const rotationResult = await rotatePolicyShares({
         policyId: selectedPolicy.id,
         recoveredAssetKeys,
+        // Each asset keeps the share format it was recovered with (flat or policy-bound).
+        recoveredShareFormats: new Map(
+          recoveredEntries.map((entry) => [entry.assetId, entry.shareFormat] as const),
+        ),
       });
 
       // Clear the original in-memory vault only after the backend

@@ -4,11 +4,25 @@
     "module": "ES2022",
     "moduleResolution": "bundler",
     "strict": true,
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["node"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node"
+    ],
     "outDir": ".test-out",
     "rootDir": ".",
     "skipLibCheck": true
   },
-  "include": ["src/lib/crypto/v2/**/*.ts", "tests/crypto-v2/**/*.ts"]
+  "include": [
+    "src/lib/crypto/v2/**/*.ts",
+    "src/lib/crypto/recoveryReceipt.ts",
+    "src/lib/crypto/recovery.ts",
+    "src/lib/crypto/shareRotation.ts",
+    "src/lib/crypto/policySharing.ts",
+    "tests/crypto-v2/**/*.ts",
+    "tests/crypto-v1/**/*.ts"
+  ]
 }

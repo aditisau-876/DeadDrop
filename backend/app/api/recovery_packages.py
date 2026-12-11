@@ -35,6 +35,7 @@ from app.schemas.recovery_package import (
     ShareReleaseRequest,
     ShareReleaseResponse,
 )
+from app.services.chain_checks import release_blocked_reason
 from app.core.security import generate_identifier, get_current_user, require_roles
 from app.services.recovery_lifecycle import (
     expire_recovery_if_needed,
@@ -66,6 +67,14 @@ def get_release_context(
         raise HTTPException(
             status_code=404,
             detail="Recovery request not found.",
+        )
+
+    # A recovery created for one asset must not release shares of another asset that happens
+    # to share the policy. (Legacy policy-level recoveries have no asset_id and are unchanged.)
+    if recovery.asset_id and recovery.asset_id != asset_id:
+        raise HTTPException(
+            status_code=409,
+            detail="This recovery is bound to a different asset.",
         )
 
     if expire_recovery_if_needed(recovery):
@@ -211,14 +220,15 @@ def get_release_context(
 
         # Shares may be released while the recovery is pending (policy satisfied,
         # waiting for the executor) or after it has been executed on-chain.
-        if chain_recovery["state"] not in ("REQUESTED", "EXECUTED"):
-            raise HTTPException(
-                status_code=409,
-                detail=(
-                    "On-chain recovery is not active "
-                    "(it was cancelled or never requested)."
-                ),
-            )
+        blocked = release_blocked_reason(chain_recovery["state"])
+        if blocked:
+            if chain_recovery["state"] == "CANCELLED" and recovery.status in {"PENDING", "APPROVED"}:
+                # The chain is the source of truth: reconcile the database before refusing.
+                recovery.status = "CANCELLED"
+                recovery.cancelled_at = recovery.cancelled_at or datetime.utcnow()
+                recovery.cancellation_reason = recovery.cancellation_reason or "Cancelled on-chain."
+                db.commit()
+            raise HTTPException(status_code=409, detail=blocked)
 
         if (
             int(chain_policy["version"]) != recovery.policy_version

@@ -68,6 +68,7 @@ export interface PolicyRotationResult {
 
 export interface RotatePolicyInput {
   recoveredAssetKeys: Map<string, Uint8Array>;
+  recoveredShareFormats: Map<string, "flat" | "tree">;
   policyId: string;
 }
 
@@ -230,11 +231,20 @@ export async function rotatePolicyShares(
       policyId: policy.id,
       trustees: trusteeRecords,
       policyTree: policy.policy_tree ?? null,
-      assets: assets.map((asset) => ({
-        assetId: asset.id,
-        aesKeyBytes: input.recoveredAssetKeys.get(asset.id)!,
-        threshold: asset.threshold,
-      })),
+      assets: assets.map((asset) => {
+        const shareFormat = input.recoveredShareFormats.get(asset.id);
+        if (shareFormat !== "flat" && shareFormat !== "tree") {
+          throw new Error(
+            "The share format of a recovered asset is unknown. Recover the asset again before rotating.",
+          );
+        }
+        return {
+          assetId: asset.id,
+          aesKeyBytes: input.recoveredAssetKeys.get(asset.id)!,
+          threshold: asset.threshold,
+          shareFormat,
+        };
+      }),
     });
 
     pendingRequest = {
