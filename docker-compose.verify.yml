@@ -1,12 +1,16 @@
-# PostgreSQL for scripts/verify-phase1.sh (migration checks). Throw-away credentials, local only.
+# Throw-away PostgreSQL used ONLY by scripts/verify-phase1.(ps1|sh).
+#  - run as compose project "deaddrop-verify" (-p), so it cannot touch any other compose project
+#  - NO volumes: the data disappears with the container
+#  - database "deaddrop_verify", disposable credentials, bound to 127.0.0.1 only
 services:
   postgres:
     image: postgres:16
+    container_name: deaddrop-verify-postgres
     environment:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: deaddrop_verify
     ports:
-      - "55432:5432"
+      - "127.0.0.1:${DEADDROP_VERIFY_PG_PORT:-55432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d deaddrop_verify"]
       interval: 2s

@@ -36,6 +36,16 @@ stay tree. Nothing converts between formats; any future conversion must be an ex
   the flat asset is recovered by an independent Python GF(256) implementation, the tree asset by `policy_sharing.py`.
 - `backend/tests/test_policy_sharing.py` (10): exhaustive subsets for the Python tree format.
 
+## Limits of the compatibility fixtures (read before trusting them)
+* `original_release_flat_asset.json` was produced by the **unmodified `recovery.ts` from the first uploaded project** (md5 recorded in the file):
+  genuinely older code. It proves the *flat* format created by the original release is still recoverable by current code (TypeScript and an
+  independent Python implementation, both executed).
+* `legacy_flat_asset.json` and `tree_asset.json` were produced by the **current** code at the time they were frozen. They guard against *future*
+  regressions; they cannot prove compatibility with older releases.
+* **No released version ever produced `deaddrop-tree-v1`**: the tree format was introduced during this review, so no older tree fixture can exist. Its
+  compatibility evidence is the Python implementation (written independently of the TypeScript one) reconstructing TypeScript-created shares and vice versa.
+* The fixtures contain throw-away keys only. They do not cover assets created by any other fork of the code, nor database rows (no real stored asset was available).
+
 ## Known V1 limitations (documented, not changed)
 - The envelope key derivation context is `policy:trustee:epoch` and does not include the asset id; the asset AAD
   includes policy and epoch but not the asset id.

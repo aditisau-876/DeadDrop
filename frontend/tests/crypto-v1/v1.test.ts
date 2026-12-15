@@ -121,13 +121,13 @@ test("tree format: duplicate, foreign-tree and mismatched-trustee shares are rej
 test("tree format: invalid policy structures are refused at creation", async () => {
   const trustees = await Promise.all(["a", "b", "c"].map(makeTrustee));
   const base = { plaintext: "x", policyId: POLICY, epoch: 1, threshold: 2, trustees };
-  const bad: PolicyNode[] = [
-    AND(leaf("a"), leaf("a"), leaf("b"), leaf("c")),                 // V1 trees use each trustee once
-    AND(leaf("a"), leaf("b")),                                         // trustee c unreferenced
-    AND(leaf("a"), leaf("b"), leaf("c"), leaf("zzz")),                 // unknown trustee
-    { type: "THRESHOLD", threshold: 5, children: [leaf("a"), leaf("b"), leaf("c")] },
+  const bad: Array<[PolicyNode, RegExp]> = [
+    [AND(leaf("a"), leaf("a"), leaf("b"), leaf("c")), /appears more than once/],          // V1 trees use each trustee once
+    [AND(leaf("a"), leaf("b")), /exactly once/],                                           // trustee c unreferenced
+    [AND(leaf("a"), leaf("b"), leaf("c"), leaf("zzz")), /not assigned/],                   // unknown trustee
+    [{ type: "THRESHOLD", threshold: 5, children: [leaf("a"), leaf("b"), leaf("c")] }, /THRESHOLD must be between/],
   ];
-  for (const policyTree of bad) await assert.rejects(() => createProtectedAssetBundle({ ...base, policyTree }));
+  for (const [policyTree, message] of bad) await assert.rejects(() => createProtectedAssetBundle({ ...base, policyTree }), message);
   await assert.rejects(() => createProtectedAssetBundle({ ...base, trustees: [trustees[0]] }), /At least two/);
   await assert.rejects(() => createProtectedAssetBundle({ ...base, threshold: 9 }), /threshold/);
   await assert.rejects(() => createProtectedAssetBundle({ ...base, plaintext: "" }), /asset content/);
