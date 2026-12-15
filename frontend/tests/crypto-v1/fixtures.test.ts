@@ -75,6 +75,20 @@ if (process.env.WRITE_FIXTURES) {
     assert.equal(new TextDecoder().decode(await decryptProtectedAsset({ ciphertext: p.ciphertext, nonce: p.nonce, aad: p.aad }, key)), fx.plaintext);
   });
 
+  test("asset created by the ORIGINAL release code is recoverable by the current code", async () => {
+    // Produced by the unmodified recovery.ts from the first upload (see "provenance" in the file),
+    // i.e. by OLDER code, not by the code under test.
+    const fx = JSON.parse(readFileSync(resolve(dir, "original_release_flat_asset.json"), "utf8"));
+    assert.match(fx.provenance, /first uploaded/);
+    const shares = await decryptAll(fx);
+    assert.ok(Object.values(shares).every((v) => JSON.parse(v).scheme === "deaddrop-gf256-v1"));
+    for (const pair of [["a", "b"], ["a", "c"], ["b", "c"]]) {
+      const key = reconstructSecretFromShares(pair.map((id) => shares[id]));
+      const p = fx.bundle;
+      assert.equal(new TextDecoder().decode(await decryptProtectedAsset({ ciphertext: p.ciphertext, nonce: p.nonce, aad: p.aad }, key)), fx.plaintext);
+    }
+  });
+
   test("frozen policy-bound TREE asset is still recoverable, and cross-branch sets are not", async () => {
     const fx = JSON.parse(readFileSync(resolve(dir, "tree_asset.json"), "utf8"));
     const shares = await decryptAll(fx);

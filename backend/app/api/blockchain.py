@@ -598,6 +598,15 @@ def _require_recovery_asset(recovery: RecoveryRequest, db: Session) -> None:
             )
 
 
+def _require_recovery_status(recovery: RecoveryRequest, allowed: set[str], action: str) -> None:
+    """On-chain evidence must never revive or flip a recovery the database has already closed."""
+    if recovery.status not in allowed:
+        raise HTTPException(
+            status_code=409,
+            detail=f"A recovery in state {recovery.status} cannot {action}.",
+        )
+
+
 def _trustee_wallets(policy: Policy, db: Session) -> list[str]:
     rows = db.scalars(select(Trustee).where(Trustee.id.in_(list(policy.trustee_ids or [])))).all()
     return [t.wallet_address for t in rows if t.wallet_address and t.active]
@@ -768,6 +777,7 @@ def verify_recovery_registration(
     if not _can_manage_recovery_registration(user, recovery):
         raise HTTPException(status_code=403, detail="Only the policy owner or the initiating trustee can verify this recovery request.")
     _require_recovery_asset(recovery, db)
+    _require_recovery_status(recovery, {"PENDING", "APPROVED"}, "be registered on-chain")
     require_blockchain()
     try:
         expected_expires_at = (
@@ -955,6 +965,7 @@ def verify_recovery_execution(
     if not _can_manage_recovery_registration(user, recovery):
         raise HTTPException(status_code=403, detail="Only the policy owner or the initiating trustee can verify recovery execution.")
     _require_recovery_asset(recovery, db)
+    _require_recovery_status(recovery, {"APPROVED", "EXECUTED"}, "be marked executed")
     require_blockchain()
     try:
         tx = blockchain.verify_transaction(data.transaction_hash)

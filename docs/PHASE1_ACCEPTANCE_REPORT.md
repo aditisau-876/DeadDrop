@@ -1,130 +1,99 @@
-# DeadDrop — Phase 1 final acceptance report (V1 stabilisation)
+# DeadDrop — Phase 1 report (revision 2)
 
 ## Verdict
-**Phase 1 is NOT accepted as complete.** All code and documentation for the Phase 1 items is written, and everything that
-can be executed without network access, PostgreSQL, Foundry or npm packages has been executed and passes. But the
-checks that prove the end-to-end behaviour (backend API tests, migrations, Foundry, frontend build) **could not be run in the
-authoring environment**, so trustee-initiated recovery and cancellation are *implemented, not verified*. Phase 2 and V2
-integration have **not** been started.
+**Phase 1 is NOT verified complete.** Every check that needs PostgreSQL, Foundry, FastAPI/SQLAlchemy, npm packages or a browser **could not be
+executed in the environment where I work** (no network, none of those tools). I have therefore *prepared* those checks so you can run them
+with one command on Windows 11, and I mark each of them **UNVERIFIED** below. Nothing in this report counts a compile check, a stand-in runner
+or a static check as one of the integration tests you asked for. Phase 2 and V2 integration have **not** been started.
 
-### The exact blocker
-The sandbox has no network and no toolchain. Attempted and failed:
+Blocker, reproduced in this session:
+`pip download fastapi` -> "No matching distribution"; `curl https://pypi.org / registry.npmjs.org / github.com` -> "Could not resolve host";
+`which forge anvil solc psql docker pwsh` -> none found.
+
+## 1. The verification script (your request 1)
+* `scripts/verify-phase1.ps1` (Windows 11, PowerShell 7 or 5.1) and `scripts/verify-phase1.sh` (Linux/macOS/WSL). Full prerequisites, the exact
+  command and the isolation guarantees are in **`docs/VERIFICATION.md`**:
+  `powershell -ExecutionPolicy Bypass -File .\scripts\verify-phase1.ps1`
+* I inspected both scripts and `docker-compose.verify.yml` and confirmed by reading **and, for the shell script, by running it**:
+  isolated test database (own compose project `deaddrop-verify`, port 55432, no volumes); your project database never contacted;
+  `.env` files not copied and never overwritten; all installs happen inside `.verify\workspace` (a copy), so your `node_modules`, venvs, lock files and
+  `requirements.txt` are untouched; destructive operations limited to the throw-away workspace and compose project; every stage is reported;
+  exit code 0 only if every stage passed (SKIPPED counts as failure; an E2E that was skipped is treated as a failure).
+* Executed evidence (shell script, on a copy of the project that contained sentinel `.env`, `backend/.env` and `frontend/node_modules`):
+  all project files outside `.verify` byte-identical afterwards; sentinels absent from the workspace; per-stage PASS/FAIL/SKIPPED table printed;
+  exit status 1 because tools were missing; a hanging `npm ci` was observed (offline) and then failed fast with retries disabled.
+* **UNVERIFIED:** the PowerShell script could not be run here (no PowerShell). I reviewed it line by line and fixed three defects found in review
+  (stage output polluting return values, single-element array unrolling, skipped-E2E detection), but it has never executed.
+
+## 2. Integration checks you asked me to resolve — status
+| Check | Status | How to run |
+|---|---|---|
+| Full backend pytest | **UNVERIFIED** (not run) | stage 05 |
+| Recovery cancellation API tests (21 incl. trustee-initiated) | **UNVERIFIED** | stage 05 |
+| Authentication and security API tests (16) | **UNVERIFIED** | stage 05 |
+| Database migrations up/down/up | **UNVERIFIED** (graph checked statically: single head, additive, reversible) | stage 04 |
+| Foundry contract tests | **UNVERIFIED** (the first-review Solidity hardening has never been compiled anywhere) | stage 06 |
+| Frontend production build | **UNVERIFIED** | stages 08-09 |
+| Active V1 frontend crypto tests | **Executed: 19 pass** (V1 10, fixtures 4, rotation 2, receipt 4 — `tsc` + `node --test`) | stage 10 |
+| Existing V2 tests | **Executed: 22 TypeScript + 51 Python pass** | stage 10 / 05 |
+| Full-stack end-to-end | **UNVERIFIED** — written (`backend/tests/e2e/test_v1_end_to_end.py`), never run | stage 07 |
+
+The end-to-end test drives a real Anvil chain, the compiled contract, the real API and real cryptography through: owner account, trustees with wallets
+and keys, composable policy registered on-chain, asset created with encrypted shares, trustee-initiated recovery verified on-chain, a rejected wrong-sender
+request, cross-branch approvals that do not authorise, completing a branch, share release, reconstruction (authorised sets succeed; unauthorised sets,
+including shares obtained legitimately, fail), execution with the opaque receipt, cancellation (DB-only refused, on-chain-then-verified accepted, repeat
+refused, release blocked), and rotation to epoch 2 with old/mixed epoch rejection. Expect to iterate on it on first run: it was written against the code
+and API shapes without being executed.
+
+## 3. Security review (request 3) — see `docs/SECURITY_REVIEW_PHASE1.md`
+Changes made in this round: verification endpoints now refuse to flip recoveries the database has closed; share release serialised with cancellation by a row
+lock; receipt additionally bound to chain id and contract address; rotation finalisation checks sender and chain id; a static test fails if any verification path
+drops its contract/chain/sender/asset/status check. Two flaws found by my own review of my tests: a false-positive epoch assertion (caught a `TypeError`, not the intended
+failure) and several over-broad `raises(Exception)` assertions; all were replaced with specific ones, with a negative control.
+Envelope context without asset id and commitment limits: **documented with backward-compatible plans, not implemented** (as you instructed).
+Remaining: asset scoping is enforced by the backend, not the contract; no confirmation depth; release already in flight cannot be recalled; no independent review.
+
+## 4. Both V1 formats (request 4)
+Identified by the `scheme` field inside each decrypted share (`deaddrop-gf256-v1` flat, `deaddrop-tree-v1` policy-bound); the asset row carries no format, so only a
+client holding decrypted shares can tell. Both recover (executed): TypeScript, an independent Python GF(256), and the Python tree implementation. Rotation preserves each
+asset's format (it used to convert flat to tree silently; fixed, tested). **Fixture limits:** the *flat* format is verified against an asset made by the **original
+release code** (first upload); the frozen flat/tree fixtures were generated by the **current** code; the tree format never existed in a released version, so no older
+tree fixture is possible. Details: `docs/V1_SHARE_FORMATS.md`. A third, unintegrated representation (SLIP-39, Python only) is untouched.
+
+## 5. V1 and V2 separation (request 6)
+V2 is not integrated; `test_v2_not_wired_into_application` (executed) fails if any application module imports it; the reference code and
+`docs/V2_LIBRARY_REPLACEMENT_PLAN.md` are preserved. Replacement libraries could not be checked offline and are not claimed to work.
+
+## 6. Actual results from this environment (exact commands)
 ```
-pip download fastapi==0.115.0 --no-deps      -> "Could not find a version ... (from versions: none)"
-curl -I https://registry.npmjs.org/react      -> Could not resolve host
-curl -I https://pypi.org/simple/              -> Could not resolve host
-curl -I https://github.com                    -> Could not resolve host
-which forge anvil solc psql postgres docker   -> not found
+python3 -m compileall -q backend/app backend/tests backend/alembic backend/scripts                        OK
+static undefined-name and import-target checks over every backend module                                   OK
+python3 /tmp/shim/run.py tests.<module>   # minimal pytest stand-in; the tests are ordinary pytest tests
+  chain_checks 20 · recovery_binding 12 · v1_recovery_receipt 12 · abi_matches_contract 3 · v1_readiness_policy 3
+  v1_cross_language 5 · migration_graph 2 · v2_not_wired 2 · verification_paths_static 4 · v1_lifecycle_crypto 1
+  policy_sharing 10 · auth_tokens 40 · auth_sessions 12 · v2_crypto 51                                      177 passed, 0 failed
+python3 backend/scripts/gen_v2_vectors.py --check                                                           up to date
+tsc -p <crypto config> && node --test v2 receipt v1 fixtures rotation                                       42 passed, 0 failed
+bash -n scripts/verify-phase1.sh ; bash scripts/verify-phase1.sh (on a copy)                                syntax OK; isolation and reporting verified
 ```
-Run everything in a configured environment with **one command**: `./scripts/verify-phase1.sh`
-(starts PostgreSQL with `docker-compose.verify.yml`; clean venv + `pip install -r requirements.txt` + `pip check`;
-`alembic upgrade head` / `downgrade -3` / `upgrade head`; `pytest -ra tests`; `forge test -vv`; `npm ci`, `npm run build`,
-`npm run test:crypto`). Please send me any failure and I will fix the cause, not the test.
+No failure occurred in anything that ran. The Python figures come from a stand-in runner, not `pytest`.
 
-## 1. Files
-**Created (this phase, relative to your uploaded zip):**
-`backend/app/services/chain_checks.py`, `recovery_binding.py`, `backend/app/crypto/recovery_receipt.py`,
-migrations `b2c3d4e5f6a7_…` and `c3d4e5f6a7b8_…`; tests `test_chain_checks`, `test_recovery_binding`, `test_v1_recovery_receipt`,
-`test_abi_matches_contract`, `test_v1_readiness_policy`, `test_v1_cross_language`, `test_migration_graph`,
-`test_v2_not_wired_into_application`, `test_recovery_cancellation_api`;
-`frontend/src/pages/TrusteeRecovery.tsx`, `frontend/src/lib/crypto/recoveryReceipt.ts`,
-`frontend/tests/crypto-v1/{v1,receipt,fixtures,rotation}.test.ts`;
-`test-vectors/v1/{recovery_receipt,legacy_flat_asset,tree_asset,py_tree_shares}.json`;
-`docs/{PHASE1_ACCEPTANCE_REPORT,V1_SHARE_FORMATS,V2_LIBRARY_REPLACEMENT_PLAN}.md`;
-`scripts/verify-phase1.sh`, `docker-compose.verify.yml`.
+## 7. Files
+Created since the last report: `scripts/verify-phase1.ps1`, `docs/{VERIFICATION,SECURITY_REVIEW_PHASE1}.md`, `backend/tests/e2e/test_v1_end_to_end.py`,
+`backend/tests/{test_verification_paths_static,test_v1_lifecycle_crypto}.py`, `test-vectors/v1/original_release_flat_asset.json`.
+Modified: `scripts/verify-phase1.sh`, `docker-compose.verify.yml`, `backend/app/api/{blockchain,recovery_packages}.py`, `backend/app/crypto/recovery_receipt.py`,
+`frontend/src/lib/crypto/recoveryReceipt.ts`, `frontend/src/pages/Recovery.tsx`, test files for the receipt and cross-language checks, `docs/V1_SHARE_FORMATS.md`.
+(Earlier files are listed in the previous report; trustee request UI is `frontend/src/pages/TrusteeRecovery.tsx`.)
 
-**Modified:** `backend/app/api/{blockchain,recovery,recovery_packages,rotation_attempts,share_rotation}.py`,
-`backend/app/blockchain/client.py`, `backend/app/models/recovery.py`, `backend/app/schemas/recovery.py`,
-`backend/app/services/{audit_log,recovery_readiness}.py`, `frontend/package.json`, `frontend/tsconfig.json`
-(removed the invalid `ignoreDeprecations`/`baseUrl`), `frontend/tsconfig.crypto-test.json`, `frontend/src/App.tsx`,
-`frontend/src/components/Shell.tsx`, `frontend/src/pages/{Recovery,ShareRotation}.tsx`,
-`frontend/src/lib/crypto/{recovery,rotationApi,rotationKeyVault,shareRotation}.ts` (the first and last only gained `.js` import
-specifiers so Node can run the tests).
-
-**Reviewed in full for this phase:** every file above plus `api/auth.py`, `core/security.py`, `models/{trustee,share,asset,policy}.py`,
-`blockchain/reconciliation.py`, `blockchain/indexer.py` (read, not changed), `contracts/src/DeadDrop.sol` (read, not changed).
-
-## 2. V1 security fixes completed
-- **Asset binding.** The incident that goes on-chain and that trustees sign is now
-  `dd1-incident:SHA-256(recovery, asset, policy, version, epoch, client nonce)` computed by the backend, so the chain record commits to the asset;
-  the backend re-checks the commitment at registration and execution. Share release refuses any asset other than the one a
-  recovery is bound to. *Limit:* the contract has no asset field, so asset scoping is enforced by the backend, not by the contract. Legacy recoveries (no nonce) stay policy-level.
-- **Every critical transaction verification** now checks chain id and sender: policy registration, asset registration (also
-  on-chain policy version and epoch), rotation finalisation (owner sender, chain id), recovery request (sender = initiating party),
-  execution (authorised executor), cancellation (requester or owner, resulting state `CANCELLED`). Rotation failure reconciliation
-  already checked the owner sender; chain id was added. Contract address was already checked by `verify_transaction`.
-- **Cancellation / release cannot be bypassed:** DB-only cancel of an on-chain recovery is refused; unreadable chain → 503; chain
-  `CANCELLED` reconciles the DB and blocks release; release re-reads chain state every call. *Residual race:* a share release that
-  has already returned cannot be recalled if a cancellation lands a moment later.
-- **Receipt review.** Key handling: HKDF-derived sub-key from the recovered key, plaintext never hashed; domain separation by fixed labels;
-  replay protection by binding recovery, asset, policy, epoch, **chain id and contract address (added in this review)**; Python and TypeScript agree on 8 shared vectors;
-  output is a fixed 32-byte MAC and contains no context. It is client-reported key confirmation, not proof of decryption.
-- **Pre-existing bug fixed:** the backend ABI lacked the four recovery lifecycle functions (see Phase 0 report); a test now compares ABI and contract.
-- **Rotation format preservation** (see §4).
-
-## 3. Trustee-initiated recovery workflow
-Implemented in code, **not verified end to end**: `GET /api/recovery/trustee/eligible-assets` (live eligibility and reasons from the same
-function the create endpoint uses) → `TrusteeRecovery.tsx` (asset selection, share availability, wallet-match check, reason) →
-`POST /api/recovery` → wallet `requestRecovery` → `POST …/verify` (sender, chain, contract, recovery, asset commitment, on-chain state).
-Stages are shown separately (record created / awaiting wallet / mined / verifying / verified) and failure after record creation offers a retry
-without creating a duplicate. **Not marked complete** because no browser, node or backend run has exercised it.
-
-## 4. The two V1 share formats
-Both preserved and recoverable; identification, behaviour and evidence in `docs/V1_SHARE_FORMATS.md`. Compatibility verified by frozen
-fixtures and Python↔TypeScript tests (all executed). Rotation previously converted flat assets to tree silently; it now preserves each asset's format.
-A third, backend-only SLIP-39 representation exists in `app/crypto/secret_sharing.py`; unused by any route, untouched.
-
-## 5. Migration results
-**Not executed** (no PostgreSQL). Static checks executed: single Alembic head `c3d4e5f6a7b8`, no dangling parents, new revisions chained in order, additive
-(all new columns nullable) and reversible (`tests/test_migration_graph.py`).
-
-## 6. Exact commands executed here, and results
-```
-python3 -m compileall -q backend/app backend/tests backend/alembic backend/scripts           -> OK
-python3 /tmp/lint_names.py <modified modules>      (static undefined-name check)              -> OK
-python3 /tmp/lint_imports.py backend <all modules> (static import-target check)               -> imports OK
-python3 /tmp/shim/run.py tests.<module>            (minimal pytest stand-in, tests are pytest-style)
-   test_chain_checks 20 · test_recovery_binding 12 · test_v1_recovery_receipt 12 · test_abi_matches_contract 3
-   test_v1_readiness_policy 3 · test_v1_cross_language 4 · test_migration_graph 2 · test_v2_not_wired_into_application 2
-   test_policy_sharing 10 · test_auth_tokens 40 · test_auth_sessions 12 · test_v2_crypto 51   -> 171 passed, 0 failed
-python3 backend/scripts/gen_v2_vectors.py --check                                            -> vectors up to date
-tsc -p (sandbox config) + node --test v2.test.js receipt.test.js v1.test.js fixtures.test.js rotation.test.js
-   -> 41 tests, 41 pass, 0 fail   (V2 22, receipt 4, V1 10, fixtures 3, rotation 2)
-```
-No failures occurred in anything that could run. Two defects were found and fixed by these checks: ESM import specifiers in two crypto modules, and
-an over-broad test include. The "Python tests" were run with a stand-in, not real `pytest`.
-
-**Not run (blocked):** backend `pytest` as a whole, `tests/test_recovery_cancellation_api.py` (21), `tests/test_auth_api.py` (13),
-`tests/test_auth_security.py` (3), Alembic migrations, `forge test`, `npm run build`, `npm ci`.
-
-## 7. Frontend build
-**Not run.** Only syntax checks (`tsc --noResolve`) of the changed pages and a strict type-check of the crypto modules.
-Type errors in React pages would not have been detected.
-
-## 8. Foundry
-**Not run.** `contracts/` was not changed in this phase. However the **Solidity hardening from the first review pass
-(`DeadDrop.sol`, `DeadDropHardening.t.sol`) has never been compiled** anywhere. Treat it as unverified until `forge test` passes.
-
-## 9. Remaining issues and limitations
-1. Unverified: contracts compile/test, migrations, API tests, frontend build, trustee workflow end to end.
-2. Asset scoping of a recovery is a backend rule; the contract authorises per policy.
-3. The recovered plaintext is shown in the browser before the on-chain execution transaction (reconstruction does not depend on it); success messages only follow verification.
-4. A single global contract owner remains (contracts v2 is a later phase). The indexer reports DB/chain mismatches but does not repair them.
-5. Share commitments are plain SHA-256 (no VSS) and the V1 envelope context omits the asset id.
-6. Per-IP rate limiting for authentication must be provided by the deployment; trustee request limits are per trustee and per policy.
-7. The V2 reference code is not integrated and must be replaced by libsodium/@noble/hpke-js before use (`docs/V2_LIBRARY_REPLACEMENT_PLAN.md`); nothing here claims it is secure or production ready.
-8. No independent cryptographic or smart-contract review has taken place.
-
-## 10. Phase 1 acceptance checklist (brief §12, V1 completion)
+## 8. Phase 1 checklist
 | Criterion | Status |
 |---|---|
-| Existing V1 assets remain compatible | **Partly verified** — frozen fixtures and cross-language tests pass; fixtures were produced by current code (no older release available) |
-| Encryption and decryption work | **Verified** (TypeScript 10 + 3, Python cross-language 4) |
-| Policy-aware sharing and reconstruction work | **Verified** (exhaustive subsets Python; nested/cross-branch TypeScript) |
-| Trustee authorisation is enforced | **Implemented, not verified** (API tests unrun) |
-| Cancellation synchronised with the blockchain | **Implemented, not verified** (pure rules 20 tests pass; API/integration tests unrun) |
-| Trustee-initiated recovery works | **Implemented, not verified end to end — NOT complete** |
-| Composable policy readiness correct | **Logic verified** (policy evaluation and readiness rules tested); endpoints and contract view unrun |
-| Recovery evidence does not leak plaintext information | **Verified** (receipt design, 12 + 4 tests, shared vectors) |
-| Share rotation and epoch validation work | **Client side verified** (rotation tests); backend verification hardened, unrun |
-| Relevant backend, frontend and contract tests pass | **Not satisfied** — cannot be run here; use `scripts/verify-phase1.sh` |
+| Existing V1 assets remain compatible | **Verified** for flat (original-release fixture) and for current fixtures; see limits above |
+| Encryption/decryption, policy-aware sharing | **Verified** (executed) |
+| Evidence without plaintext leakage | **Verified** (executed) |
+| Rotation keeps format, advances epoch, rejects old/mixed epochs (client side) | **Verified** (executed) |
+| Trustee authorisation, cancellation sync, trustee-initiated recovery, backend rotation verification | **Implemented, UNVERIFIED** |
+| Composable readiness endpoints / contract view | **Logic verified; endpoints and contract UNVERIFIED** |
+| End-to-end (owner -> policy -> shares -> recovery -> release -> cancel -> rotate) | **Written, UNVERIFIED** |
+| Backend, contract and frontend-build suites pass | **NOT VERIFIED** |
+Please run `docs/VERIFICATION.md`'s command and send me the summary table and any failing logs; I will fix causes, not tests.

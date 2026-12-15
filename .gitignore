@@ -14,3 +14,4 @@ dist/
 frontend/.test-out/
 local-backups/
 node_modules/
+.verify/

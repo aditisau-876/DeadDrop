@@ -58,9 +58,14 @@ def get_release_context(
     trustee_id: str,
     db: Session,
 ):
-    recovery = db.get(
-        RecoveryRequest,
-        recovery_id,
+    # Row lock (PostgreSQL SELECT ... FOR UPDATE): a database cancellation and a share release for the
+    # same recovery are serialised, so a release can never run against a half-applied cancellation.
+    # (An on-chain cancellation mined while a release is in flight cannot be serialised - see
+    # docs/SECURITY_REVIEW_PHASE1.md.)
+    recovery = db.scalar(
+        select(RecoveryRequest)
+        .where(RecoveryRequest.id == recovery_id)
+        .with_for_update()
     )
 
     if recovery is None:

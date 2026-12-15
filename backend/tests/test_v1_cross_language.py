@@ -86,8 +86,10 @@ def test_frozen_flat_asset_opens_with_an_independent_python_implementation():
     for pair in (("a", "b"), ("a", "c"), ("b", "c")):
         key = flat_reconstruct([shares[i] for i in pair])
         assert open_asset(fx, key) == fx["plaintext"]
-    with pytest.raises(Exception):                  # one share is below the 2-of-3 threshold: wrong key
-        open_asset(fx, flat_reconstruct([shares["a"], shares["a"].replace('"x":1', '"x":9')]))
+    wrong_key = flat_reconstruct([shares["a"], shares["a"].replace('"x":1', '"x":9')])  # not a valid pair of points
+    assert wrong_key != flat_reconstruct([shares["a"], shares["b"]])
+    with pytest.raises(ValueError, match="authentication tag is invalid"):   # wrong key: AES-GCM authentication fails
+        open_asset(fx, wrong_key)
 
 
 def test_frozen_tree_asset_reconstructs_in_python_and_cross_branch_is_rejected():
@@ -116,3 +118,12 @@ def test_the_two_formats_are_distinguishable_by_their_scheme_field_only():
     assert {json.loads(v)["scheme"] for v in tree.values()} == {"deaddrop-tree-v1"}
     with pytest.raises(ValueError):                 # a flat share is never accepted as a tree share
         reconstruct_secret_by_policy(load("tree_asset.json")["tree"], [flat["a"], flat["b"]])
+
+
+def test_asset_created_by_the_original_release_opens_with_independent_python():
+    """The fixture was produced by the unmodified code of the first upload (older than the code under test)."""
+    fx = load("original_release_flat_asset.json")
+    assert "first uploaded" in fx["provenance"]
+    shares = decrypt_all(fx)
+    for pair in (("a", "b"), ("a", "c"), ("b", "c")):
+        assert open_asset(fx, flat_reconstruct([shares[i] for i in pair])) == fx["plaintext"]
